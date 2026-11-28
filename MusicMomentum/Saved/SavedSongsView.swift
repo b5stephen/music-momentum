@@ -249,6 +249,13 @@ struct SavedSongsView: View {
             .navigationBarTitleDisplayMode(isBesidePractice ? .inline : .automatic)
             #endif
             .conditionalSearchable(!recentlyChanged.isEmpty, text: $searchTerm)
+            // iPadOS pins a toolbar search field to the trailing corner and
+            // ignores `DefaultToolbarItem(kind: .search)`; beside the card the
+            // wide field there sat apart from the buttons, so it's minimised
+            // to a glyph that opens it.
+            #if os(iOS)
+            .searchToolbarBehavior(isBesidePractice ? .minimize : .automatic)
+            #endif
             // The selection bar shares the bottom edge with the tab bar,
             // which drew over its ends; Photos and Mail hide it the same way.
             #if os(iOS)
