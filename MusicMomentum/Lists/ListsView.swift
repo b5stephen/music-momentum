@@ -1,5 +1,5 @@
 //
-//  ManageSavedSongsView.swift
+//  ListsView.swift
 //  MusicMomentum
 //
 //  Created by Stephen Denekamp on 26/11/2026.
@@ -10,17 +10,17 @@ import MusicKit
 import SwiftData
 import SwiftUI
 
-/// Dedicated macOS library window for bulk-organizing saved songs into lists,
-/// checking speeds and markers, and opening songs in Practice.
-struct ManageSavedSongsView: View {
-    static let windowID = "manage-saved"
-
+/// The Mac main window's Lists mode: saved songs as a table by list, for
+/// organising in bulk and for a teacher switching songs mid-lesson, with the
+/// player bar under the table. Loading a song here leaves it paused.
+struct ListsView: View {
     let controller: PlaybackController
-    var previewCurrentID: String?
+    /// Stands in for a loaded song; see `SampleSong`.
+    var sampleTrack: PracticeView.Track?
+    @Binding var playerExpanded: Bool
 
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.openWindow) private var openWindow
-    @Environment(MiniPlayerSwitch.self) private var miniPlayer
+    @Environment(\.showMainWindowMode) private var showMode
     @Query(sort: \SavedSong.lastPracticed, order: .reverse)
     private var allSongs: [SavedSong]
     @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
@@ -196,6 +196,9 @@ struct ManageSavedSongsView: View {
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
         } detail: {
             detail
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    PlayerBar(controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded)
+                }
         }
     }
 
@@ -350,12 +353,12 @@ struct ManageSavedSongsView: View {
                     }
                 } primaryAction: { ids in
                     if ids.count == 1, let song = song(for: ids.first) {
-                        openInPractice(song)
+                        load(song)
                     }
                 }
                 .onKeyPress(.return) {
                     guard selectedSongs.count == 1, let song = selectedSongs.first else { return .ignored }
-                    openInPractice(song)
+                    load(song)
                     return .handled
                 }
             }
@@ -642,7 +645,11 @@ struct ManageSavedSongsView: View {
 
     @ViewBuilder
     private func rowContextMenu(for song: SavedSong) -> some View {
-        Button { openInPractice(song) } label: { Label("Open in Practice", systemImage: "play") }
+        Button { load(song) } label: { Label("Load", systemImage: "music.note") }
+        Button {
+            load(song)
+            showMode(.practice)
+        } label: { Label("Open in Practice", systemImage: "guitars") }
         SavedListMenu(song: song, lists: lists) {
             listPrompt = .create(addingSongs: [song])
         }
@@ -687,7 +694,7 @@ struct ManageSavedSongsView: View {
 
     private func isLoaded(_ song: SavedSong) -> Bool {
         if let selected = controller.selectedSong { return song.matches(selected) }
-        return previewCurrentID == song.songID
+        return sampleTrack?.id == song.songID
     }
 
     private func dragPayload(for item: TableSong) -> String {
@@ -720,7 +727,7 @@ struct ManageSavedSongsView: View {
         }
     }
 
-    private func openInPractice(_ song: SavedSong) {
+    private func load(_ song: SavedSong) {
         loadingID = song.songID
         Task {
             // A newer pick's row owns the spinner by now.
@@ -730,14 +737,7 @@ struct ManageSavedSongsView: View {
                 return
             }
             do {
-                guard try await controller.select(saved: song) else { return }
-                // The window Practice is already in, not a new one: opening
-                // the WindowGroup's id made another Practice window each time.
-                // With the mini player up the main window is hidden on
-                // purpose, and the song shows there.
-                if !miniPlayer.isMiniOpen {
-                    miniPlayer.showMain(open: openWindow)
-                }
+                _ = try await controller.select(saved: song)
             } catch {
                 lookupError = error is SongGoneError
                     ? error.localizedDescription
@@ -852,7 +852,7 @@ private struct SpeedPopover: View {
 
 // MARK: - Previews
 
-#Preview("Manage saved songs", traits: .fixedLayout(width: 980, height: 640)) {
+#Preview("Lists", traits: .fixedLayout(width: 980, height: 640)) {
     let container = try! AppSchema.inMemoryContainer()
     let context = container.mainContext
     let s1 = SavedSong.save(songID: "1", title: "Blackbird", artistName: "The Beatles", artworkData: nil, speed: 0.75, in: context)
@@ -864,14 +864,19 @@ private struct SpeedPopover: View {
     PracticeList.add([s1], to: acoustic, in: context)
     PracticeList.add([s1, s2], to: level2, in: context)
 
-    return ManageSavedSongsView(controller: PlaybackController(), previewCurrentID: "2")
-        .environment(MiniPlayerSwitch())
+    return ListsView(
+        controller: PlaybackController(),
+        sampleTrack: .init(
+            id: "2", title: "Little Wing", artistName: "Jimi Hendrix",
+            palette: ArtworkPalette(cover: OKLCH(red: 0.43, green: 0.16, blue: 0.37))
+        ),
+        playerExpanded: .constant(false)
+    )
         .modelContainer(container)
 }
 
 #Preview("Empty library", traits: .fixedLayout(width: 980, height: 640)) {
-    ManageSavedSongsView(controller: PlaybackController())
-        .environment(MiniPlayerSwitch())
+    ListsView(controller: PlaybackController(), playerExpanded: .constant(false))
         .modelContainer(try! AppSchema.inMemoryContainer())
 }
 #endif

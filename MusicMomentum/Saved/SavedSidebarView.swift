@@ -11,7 +11,7 @@ import SwiftData
 import SwiftUI
 
 /// Saved as the Mac window's source list: a header carrying the list scope,
-/// Manage, Sort and Add, then the songs, with the search field as the list's
+/// Lists, Sort and Add, then the songs, with the search field as the list's
 /// first row so it scrolls away with them. It sits translucent over the
 /// artwork mesh, so it draws no background of its own.
 struct SavedSidebarView: View {
@@ -23,7 +23,7 @@ struct SavedSidebarView: View {
     let onAdd: () -> Void
 
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.showMainWindowMode) private var showMode
     @Query(sort: \SavedSong.lastPracticed, order: .reverse)
     private var recentlyChanged: [SavedSong]
     @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
@@ -257,7 +257,7 @@ struct SavedSidebarView: View {
     }
 
     /// The header's title is the scope, so the sidebar needs no chip row
-    /// repeating it; combining lists is left to the Manage window.
+    /// repeating it; combining lists is left to the Lists view.
     private var scopeTitle: String {
         if showsFolders { return "Lists" }
         if let list = activeSingleList { return list.name }
@@ -321,9 +321,9 @@ struct SavedSidebarView: View {
                 }
                 Divider()
                 Button {
-                    openWindow(id: ManageSavedSongsView.windowID)
+                    showMode(.lists)
                 } label: {
-                    Label("Manage Saved Songs\u{2026}", systemImage: "rectangle.3.group")
+                    Label("Show Lists View", systemImage: "rectangle.3.group")
                 }
             } label: {
                 HStack(spacing: 4) {
@@ -346,7 +346,7 @@ struct SavedSidebarView: View {
             Spacer(minLength: 0)
 
             Button {
-                openWindow(id: ManageSavedSongsView.windowID)
+                showMode(.lists)
             } label: {
                 Image(systemName: "rectangle.3.group")
                     .font(.system(size: 12, weight: .semibold))
@@ -355,8 +355,8 @@ struct SavedSidebarView: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .help("Manage Saved Songs (\u{21E7}\u{2318}L)")
-            .accessibilityLabel("Manage Saved Songs")
+            .help("Lists view (\u{2318}2)")
+            .accessibilityLabel("Lists View")
 
             Menu {
                 Picker("Sort By", selection: $order) {

@@ -28,6 +28,9 @@ struct PracticeActions {
     var canRenameMarker = false
     /// Names of the first nine clips in start order, for the 1-9 items.
     var clipNames: [String] = []
+    /// A list has focus and owns plain ↑ ↓ and Return, so the menus leave
+    /// those keys unbound; ⌥↑ ⌥↓ still nudge the speed.
+    var leavesKeysToList = false
     /// A marker sheet is up, and its fields are for typing.
     var isBlocked = false
     /// Where A·B is: what its one key does next, and whether there's a loop

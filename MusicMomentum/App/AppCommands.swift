@@ -48,6 +48,12 @@ struct AppCommands: Commands {
 
     private var canSeek: Bool { canPractise && practice?.hasDuration == true }
 
+    /// A key the focused list wants for itself is left off its item, since a
+    /// menu key equivalent would reach the menu before the list.
+    private func unlessListKey(_ shortcut: KeyboardShortcut) -> KeyboardShortcut? {
+        practice?.leavesKeysToList == true ? nil : shortcut
+    }
+
     var body: some Commands {
         CommandGroup(after: .newItem) {
             Button("Change Song\u{2026}") { window?.changeSong() }
@@ -59,11 +65,6 @@ struct AppCommands: Commands {
             Button("New List\u{2026}") { newListAction?.perform() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .disabled(newListAction == nil || isSheetOpen)
-            #if os(macOS)
-            Divider()
-            Button("Manage Saved Songs\u{2026}") { openWindow(id: ManageSavedSongsView.windowID) }
-                .keyboardShortcut("l", modifiers: [.command, .shift])
-            #endif
         }
 
         CommandGroup(replacing: .saveItem) {
@@ -127,10 +128,10 @@ struct AppCommands: Commands {
             #if os(macOS)
             Divider()
             Button("Rename Marker\u{2026}") { practice?.renameMarker() }
-                .keyboardShortcut(.return, modifiers: [])
+                .keyboardShortcut(unlessListKey(.init(.return, modifiers: [])))
                 .disabled(!canSeek || practice?.canMark != true || practice?.canRenameMarker != true)
             Button("Edit Marker Times\u{2026}") { practice?.editMarkerTimes() }
-                .keyboardShortcut(.return, modifiers: .option)
+                .keyboardShortcut(unlessListKey(.init(.return, modifiers: .option)))
                 .disabled(!canSeek || practice?.canMark != true || practice?.canRenameMarker != true)
             #endif
 
@@ -153,10 +154,10 @@ struct AppCommands: Commands {
 
         CommandMenu("Speed") {
             Button("Speed Up") { practice?.stepSpeed(true) }
-                .keyboardShortcut(.upArrow, modifiers: [])
+                .keyboardShortcut(unlessListKey(.init(.upArrow, modifiers: [])))
                 .disabled(!canPractise)
             Button("Slow Down") { practice?.stepSpeed(false) }
-                .keyboardShortcut(.downArrow, modifiers: [])
+                .keyboardShortcut(unlessListKey(.init(.downArrow, modifiers: [])))
                 .disabled(!canPractise)
             Button("Speed Up 1%") { practice?.nudgeSpeed(true) }
                 .keyboardShortcut(.upArrow, modifiers: .option)
@@ -178,6 +179,21 @@ struct AppCommands: Commands {
 
         #if os(macOS)
         // Only the Mac's timeline zooms.
+        CommandGroup(before: .toolbar) {
+            ForEach(MainWindowMode.allCases) { mode in
+                Toggle(mode.title, isOn: Binding(
+                    get: { window?.mode == mode },
+                    set: { _ in window?.showMode(mode) }
+                ))
+                .keyboardShortcut(mode == .practice ? "1" : "2")
+                .disabled(window == nil)
+            }
+            Button(window?.playerExpanded == true ? "Collapse Player" : "Expand Player") { window?.togglePlayer() }
+                .keyboardShortcut("p", modifiers: [.command, .option])
+                .disabled(window?.mode != .lists || practice?.hasSong != true)
+            Divider()
+        }
+
         CommandGroup(after: .toolbar) {
             Divider()
             Button("Zoom Timeline In") { practice?.zoomIn() }

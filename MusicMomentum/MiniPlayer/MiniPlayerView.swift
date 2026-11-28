@@ -20,9 +20,6 @@ struct MiniPlayerView: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.onAccent) private var onAccent
     @Query private var savedSongs: [SavedSong]
-    @State private var showsWheel = false
-    /// The knob's popover was opened by Set Speed…, so it opens typing.
-    @State private var wheelOpensTyping = false
     @State private var speedEditRequest = 0
 
     static let size = CGSize(width: 452, height: 120)
@@ -60,7 +57,11 @@ struct MiniPlayerView: View {
         // clicks and drags; anywhere else moves the window.
         .gesture(WindowDragGesture())
         .allowsWindowActivationEvents(true)
-        .onChange(of: actionsState, initial: true) { miniSwitch.actions = actions }
+        .onChange(of: controller.surfaceActionsState(savedSong: savedSong, songID: track?.id), initial: true) {
+            miniSwitch.actions = controller.surfaceActions(savedSong: savedSong, hasTrack: track != nil) {
+                speedEditRequest += 1
+            }
+        }
         .onAppear { miniSwitch.miniAppeared() }
         .onDisappear {
             miniSwitch.actions = nil
@@ -83,16 +84,16 @@ struct MiniPlayerView: View {
                             .font(.system(size: 13, weight: .bold))
                             .lineLimit(1)
                         LoopScopeMenu(controller: controller, markers: savedSong?.sortedMarkers ?? [], chevronSize: 7) {
-                            Text(loopCaption(clips))
+                            Text(controller.loopCaption(clips: clips))
                                 .font(.system(size: 11))
                                 .monospacedDigit()
                                 .lineLimit(1)
                         }
                         .foregroundStyle(.secondary.opacity(controller.isLoopOn ? 1 : 0.7))
-                        .accessibilityValue(loopCaption(clips))
+                        .accessibilityValue(controller.loopCaption(clips: clips))
                     }
                     Spacer(minLength: 0)
-                    speedChip
+                    SpeedChip(controller: controller, savedSpeed: savedSong?.speed, palette: track.palette, editRequest: speedEditRequest)
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 4) {
@@ -104,7 +105,7 @@ struct MiniPlayerView: View {
                     expandButton
                 }
                 Spacer(minLength: 0)
-                progress
+                LoopProgressBar(time: controller.playbackTime, duration: controller.duration, loops: controller.loop?.ranges ?? [])
             }
             .padding(.vertical, 1)
             .padding(.trailing, 2)
@@ -127,68 +128,6 @@ struct MiniPlayerView: View {
         .padding(.horizontal, 20)
     }
 
-    // MARK: - Speed
-
-    private var speedPercent: Int { Int((controller.playbackRate * 100).rounded()) }
-
-    private var speedChip: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 1) {
-            // Held at the widest speed's width, so the chip and the knob's
-            // popover don't shift between 99 and 100.
-            Text("100")
-                .hidden()
-                .overlay(alignment: .trailing) { Text("\(speedPercent)") }
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-            Text("%")
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .opacity(0.6)
-        }
-        .monospacedDigit()
-        .padding(.horizontal, 9)
-        .frame(height: 24)
-        .modifier(ButtonGlass())
-        .contentShape(.capsule)
-        .speedDragInput(speed: $controller.playbackRate, range: PlaybackController.speedRange)
-        .onTapGesture { showsWheel.toggle() }
-        .popover(isPresented: $showsWheel, arrowEdge: .bottom) { speedWheel }
-        .onChange(of: showsWheel) { _, shows in if !shows { wheelOpensTyping = false } }
-        .contextMenu {
-            Button("Type Speed\u{2026}") { editSpeed() }
-            Divider()
-            SpeedPresetItems(percent: speedPercent, savedPercent: savedSong?.percent) { controller.setSpeed(percent: $0) }
-        }
-        .help("Click for the speed knob; drag, scroll or \u{2191} \u{2193} to change speed, \u{21E7} for 5% steps")
-        .accessibilityElement()
-        .accessibilityLabel("Speed")
-        .accessibilityValue("\(speedPercent)%")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { showsWheel = true }
-        .accessibilityAdjustableAction { direction in
-            controller.stepSpeed(up: direction == .increment)
-        }
-    }
-
-    /// Practice's knob, on the card's mesh, for anyone who clicks the chip
-    /// rather than dragging it.
-    private var speedWheel: some View {
-        SpeedWheelPicker(
-            speed: $controller.playbackRate, savedSpeed: savedSong?.speed, diameter: 200,
-            startsEditing: wheelOpensTyping, editRequest: speedEditRequest
-        )
-            .padding(18)
-            .modifier(ArtworkGround(palette: track?.palette, isPlaying: controller.isPlaying))
-    }
-
-    /// Opens the knob with its readout ready to type into, or, if it's
-    /// already open, starts typing there.
-    private func editSpeed() {
-        if showsWheel {
-            speedEditRequest += 1
-        } else {
-            wheelOpensTyping = true
-            showsWheel = true
-        }
-    }
 
     // MARK: - Controls
 
@@ -255,105 +194,6 @@ struct MiniPlayerView: View {
         .buttonStyle(.plain)
         .help("Open the full window (\u{2325}\u{2318}M)")
         .accessibilityLabel("Open the full window")
-    }
-
-    // MARK: - Progress
-
-    /// The loop's clips are a lighter band under the played fill.
-    private var progress: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let duration = max(controller.duration ?? 0, 0.001)
-            let played = controller.duration == nil ? 0 : width * min(max(controller.playbackTime / duration, 0), 1)
-            ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.16))
-                ForEach(Array((controller.loop?.ranges ?? []).enumerated()), id: \.offset) { _, range in
-                    Rectangle()
-                        .fill(.primary.opacity(0.28))
-                        .frame(width: max(2, width * (range.upperBound - range.lowerBound) / duration))
-                        .offset(x: width * range.lowerBound / duration)
-                }
-                Capsule().fill(.primary).frame(width: played)
-            }
-            .clipShape(.capsule)
-        }
-        .frame(height: 4)
-        .accessibilityElement()
-        .accessibilityLabel("Progress")
-        .accessibilityValue(PlaybackScrubber.timeLabel(controller.playbackTime))
-    }
-
-    // MARK: - State
-
-    private func loopCaption(_ clips: [SongMarker]) -> String {
-        if case .scratch(let range) = controller.loop {
-            return LoopCaption.text(isOn: true, clips: [.init(name: "A\u{2013}B", length: range.upperBound - range.lowerBound)])
-        }
-        let looping: [LoopCaption.Clip] = (controller.loop?.segments ?? []).map { segment in
-            .init(name: clips.first { $0.persistentModelID == segment.markerID }?.name, length: segment.end - segment.start)
-        }
-        return LoopCaption.text(isOn: controller.isLoopOn, clips: looping)
-    }
-
-    /// What the menus can ask of the mini player while it is the key window;
-    /// see `AppCommands`. Anything that needs Practice's screen (marking,
-    /// zooming) stays off.
-    /// What `actions` is built from, so it's handed to the menus again
-    /// whenever one of its flags or the clips its 1-9 keys reach change.
-    private struct ActionsState: Equatable {
-        var songID: String?
-        var hasDuration: Bool
-        var isPlaying: Bool
-        var isLoopOn: Bool
-        var canSaveSpeed: Bool
-        var speedPercent: Int
-        var savedSpeedPercent: Int?
-        var clips: [PersistentIdentifier]
-        var clipNames: [String]
-    }
-
-    private var actionsState: ActionsState {
-        let clips = savedSong?.sortedClips ?? []
-        return ActionsState(
-            songID: track?.id,
-            hasDuration: controller.duration != nil,
-            isPlaying: controller.isPlaying,
-            isLoopOn: controller.isLoopOn,
-            canSaveSpeed: track != nil && savedSong?.percent != speedPercent,
-            speedPercent: speedPercent,
-            savedSpeedPercent: savedSong?.percent,
-            clips: clips.map(\.persistentModelID),
-            clipNames: clips.prefix(9).map(\.name)
-        )
-    }
-
-    private var actions: PracticeActions {
-        let clips = savedSong?.sortedClips ?? []
-        return PracticeActions(
-            hasSong: track != nil,
-            hasDuration: controller.duration != nil,
-            isPlaying: controller.isPlaying,
-            isLoopOn: controller.isLoopOn,
-            canSaveSpeed: track != nil && savedSong?.percent != speedPercent,
-            speedPercent: speedPercent,
-            savedSpeedPercent: savedSong?.percent,
-            canEditSpeed: true,
-            canMark: false,
-            clipNames: clips.prefix(9).map(\.name),
-            playPause: { controller.togglePlayPause() },
-            skip: { controller.skip(by: $0) },
-            restart: { controller.restart() },
-            toggleLoop: { controller.toggleLoop() },
-            stepSpeed: { controller.stepSpeed(up: $0) },
-            nudgeSpeed: { controller.nudgeSpeed(up: $0) },
-            setSpeed: { controller.setSpeed(percent: $0) },
-            editSpeed: editSpeed,
-            saveSpeed: { controller.saveCurrentSong() },
-            loopClip: { number in
-                guard clips.indices.contains(number - 1) else { return }
-                controller.choose(clips[number - 1])
-            }
-        )
     }
 }
 

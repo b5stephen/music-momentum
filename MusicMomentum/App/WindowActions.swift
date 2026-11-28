@@ -14,6 +14,12 @@ struct WindowActions {
     var isSheetOpen = false
     var changeSong: @MainActor () -> Void = {}
     var addSong: @MainActor () -> Void = {}
+    #if os(macOS)
+    var mode: MainWindowMode = .practice
+    var showMode: @MainActor (MainWindowMode) -> Void = { _ in }
+    var playerExpanded = false
+    var togglePlayer: @MainActor () -> Void = {}
+    #endif
 }
 
 extension FocusedValues {

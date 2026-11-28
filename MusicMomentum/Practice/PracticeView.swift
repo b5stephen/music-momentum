@@ -24,9 +24,6 @@ struct PracticeView: View {
     /// Off when the window behind paints the cover's mesh, so the sidebar
     /// shares it.
     var paintsGround = true
-    /// Hands the cover's palette up to the tab bar and the floating card's
-    /// glow, which sit outside the screen.
-    var onPalette: (ArtworkPalette?) -> Void = { _ in }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) var modelContext
     @Environment(\.undoManager) private var undoManager
@@ -56,9 +53,8 @@ struct PracticeView: View {
     #endif
     /// Bumped by Set Speed… to open the knob's readout for typing.
     @State var speedEditRequest = 0
-    /// The selected song's palette, kept so `track` doesn't rebuild it on
-    /// every read: `Artwork.backgroundColor`'s, then the sampled cover's.
-    @State private var palette: (songID: String, palette: ArtworkPalette?)?
+    /// Absent in previews, which have no song to sample.
+    @Environment(CoverPalette.self) private var cover: CoverPalette?
     /// Measured, so a long title that wraps is allowed for.
     @State private var titleBlockHeight = PracticeLayout.Heights.standard.titleBlock
     /// Measured, so the wide layout's wheel takes exactly what the title leaves.
@@ -124,26 +120,13 @@ struct PracticeView: View {
             title: song.title,
             artistName: song.artistName,
             albumTitle: song.albumTitle,
-            palette: palette?.songID == song.id.rawValue
-                ? palette?.palette
-                : ArtworkPalette(song.artwork) ?? heldPalette,
+            palette: cover?.palette(for: song) ?? ArtworkPalette(song.artwork),
             artwork: song.artwork
         )
     }
 
-    /// The previous song's colours, kept while the next cover is sampled when
-    /// its artwork carries no colour of its own (often, for a Mac library
-    /// cover), so the screen doesn't flash the system background between them.
-    private var heldPalette: ArtworkPalette? { palette?.palette }
-
-    /// What the screen is painted in: the song's colours; while last
-    /// launch's song is on its way, the ones remembered from it; with nothing
-    /// loaded, the house ground. A song whose cover has no colours keeps the
-    /// system look.
     private var groundPalette: ArtworkPalette? {
-        if let track { return track.palette }
-        if let resuming = controller.resuming { return heldPalette ?? resuming.palette ?? .house }
-        return .house
+        CoverPalette.ground(for: track, resuming: controller.resuming, held: cover?.held)
     }
 
     /// Tinted text: the cover's text colour, or the coral that stays legible on white.
@@ -225,43 +208,6 @@ struct PracticeView: View {
             }
         }
         .modifier(ArtworkGround(palette: groundPalette, isPlaying: controller.isPlaying, paintsBackdrop: paintsGround))
-        // Held under the song's ID, so the song lands in the colours already
-        // showing rather than in MusicKit's single colour first.
-        .onChange(of: controller.resuming, initial: true) { _, resuming in
-            if let resuming {
-                if palette == nil, let remembered = resuming.palette {
-                    palette = (resuming.songID, remembered)
-                }
-            } else if controller.selectedSong == nil {
-                palette = nil
-            }
-        }
-        .task(id: controller.selectedSong?.id) {
-            guard let song = controller.selectedSong else { return }
-            if palette?.songID != song.id.rawValue {
-                let fallback = ArtworkPalette(song.artwork)
-                // Caching a missing fallback would drop the held palette.
-                if fallback != nil || heldPalette == nil {
-                    palette = (song.id.rawValue, fallback)
-                }
-            }
-            // A superseded song's sample can land after the next song's
-            // fallback was cached, and would evict it.
-            let sampled = await ArtworkPalette.sampled(from: song)
-            guard !Task.isCancelled else { return }
-            guard let sampled else {
-                // A cover without colours: only now let go of the held ones.
-                if palette?.songID != song.id.rawValue { palette = (song.id.rawValue, nil) }
-                return
-            }
-            LastLoadedSong.remember(sampled.ground, for: song.id.rawValue)
-            withAnimation(.easeInOut(duration: 0.4)) {
-                palette = (song.id.rawValue, sampled)
-            }
-        }
-        .onChange(of: groundPalette, initial: true) { _, palette in
-            onPalette(palette)
-        }
         .sheet(item: $picking) { picking in
             Group {
                 switch picking {

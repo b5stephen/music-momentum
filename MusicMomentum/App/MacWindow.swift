@@ -25,6 +25,8 @@ struct MacWindow: View {
     @State private var isWide = true
     @State private var sidebarOver: Bool
     @State private var picking: Picking?
+    @SceneStorage("mainWindowMode") private var mode: MainWindowMode = .practice
+    @SceneStorage("playerExpanded") private var playerExpanded = false
     /// A preview has no window to put the background in.
     private let paintsWindow: Bool
 
@@ -54,53 +56,18 @@ struct MacWindow: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            NavigationSplitView(columnVisibility: $columns) {
-                sidebar
-                    // A shade darker than the mesh behind it; with no cover
-                    // colours the system's own sidebar look stands.
-                    .background { if palette != nil { Color.black.opacity(0.22) } }
-                    .navigationSplitViewColumnWidth(Self.sidebarWidth)
-            } detail: {
-                PracticeView(
-                    controller: controller,
-                    previewTrack: sampleTrack,
-                    savedIsBeside: true,
-                    paintsGround: false
-                ) { palette = $0 }
-                .toolbar { toolbar }
-                .toolbar(removing: .title)
-            }
-
-            if sidebarOver {
-                Color.black.opacity(0.32)
-                    .contentShape(.rect)
-                    .onTapGesture { setSidebarOver(false) }
-                    .transition(.opacity)
-                    .accessibilityLabel("Close sidebar")
-                    .accessibilityAddTraits(.isButton)
-
-                sidebar
-                    .frame(width: Self.sidebarWidth)
-                    .frame(maxHeight: .infinity)
-                    .background {
-                        // Over Practice it needs to be solid enough to read
-                        // against: the cover's dark shade, mostly opaque.
-                        if let palette {
-                            Rectangle().fill(.ultraThinMaterial)
-                                .overlay { palette.background.opacity(0.86) }
-                        } else {
-                            Rectangle().fill(.regularMaterial)
-                        }
-                    }
-                    .overlay(alignment: .trailing) {
-                        Rectangle().fill(.primary.opacity(0.08)).frame(width: 1)
-                    }
-                    .shadow(color: .black.opacity(0.45), radius: 30, x: 12)
-                    .transition(.move(edge: .leading))
+            switch mode {
+            case .practice:
+                practice
+            case .lists:
+                ListsView(controller: controller, sampleTrack: sampleTrack, playerExpanded: $playerExpanded)
+                    .toolbar { sharedToolbar }
             }
         }
-        .modifier(ArtworkGround(palette: palette, isPlaying: controller.isPlaying, paintsWindow: paintsWindow))
+        // Lists keeps the system look; only its player bar takes the cover.
+        .modifier(ArtworkGround(palette: mode == .practice ? palette : nil, isPlaying: controller.isPlaying, paintsWindow: paintsWindow))
         .frame(minWidth: Self.minWindowSize.width, minHeight: Self.minWindowSize.height)
+        .environment(\.showMainWindowMode, .init { show($0) })
         .onAppear {
             TextFieldFocus.install()
             ABEndKey.install()
@@ -125,7 +92,11 @@ struct MacWindow: View {
                 canPickSong: controller.canUseMusic,
                 isSheetOpen: picking != nil,
                 changeSong: { pick(.change) },
-                addSong: { pick(.add) }
+                addSong: { pick(.add) },
+                mode: mode,
+                showMode: { show($0) },
+                playerExpanded: playerExpanded,
+                togglePlayer: { withAnimation(.snappy) { playerExpanded.toggle() } }
             )
         )
         // Outside the ground, which would hand the sheet the cover's dark
@@ -141,6 +112,54 @@ struct MacWindow: View {
                     SavedSong.add(song: song, in: modelContext)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var practice: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            sidebar
+                // A shade darker than the mesh behind it; with no cover
+                // colours the system's own sidebar look stands.
+                .background { if palette != nil { Color.black.opacity(0.22) } }
+                .navigationSplitViewColumnWidth(Self.sidebarWidth)
+        } detail: {
+            PracticeView(
+                controller: controller,
+                previewTrack: sampleTrack,
+                savedIsBeside: true,
+                paintsGround: false
+            )
+            .toolbar { toolbar }
+            .toolbar(removing: .title)
+        }
+
+        if sidebarOver {
+            Color.black.opacity(0.32)
+                .contentShape(.rect)
+                .onTapGesture { setSidebarOver(false) }
+                .transition(.opacity)
+                .accessibilityLabel("Close sidebar")
+                .accessibilityAddTraits(.isButton)
+
+            sidebar
+                .frame(width: Self.sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background {
+                    // Over Practice it needs to be solid enough to read
+                    // against: the cover's dark shade, mostly opaque.
+                    if let palette {
+                        Rectangle().fill(.ultraThinMaterial)
+                            .overlay { palette.background.opacity(0.86) }
+                    } else {
+                        Rectangle().fill(.regularMaterial)
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    Rectangle().fill(.primary.opacity(0.08)).frame(width: 1)
+                }
+                .shadow(color: .black.opacity(0.45), radius: 30, x: 12)
+                .transition(.move(edge: .leading))
         }
     }
 
@@ -162,6 +181,22 @@ struct MacWindow: View {
             .disabled(!controller.canUseMusic)
             .help("Change song without saving it (\u{2318}O)")
         }
+        sharedToolbar
+    }
+
+    /// In both modes: the mode switch, and the mini player.
+    @ToolbarContentBuilder
+    private var sharedToolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Picker("View", selection: $mode) {
+                ForEach(MainWindowMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Practice (\u{2318}1) or Lists (\u{2318}2)")
+        }
         ToolbarItem(placement: .primaryAction) {
             Button {
                 miniPlayer.toggle(open: openWindow, dismiss: dismissWindow)
@@ -172,6 +207,11 @@ struct MacWindow: View {
             .disabled(sampleTrack == nil && controller.selectedSong == nil)
             .help("Mini player (\u{2325}\u{2318}M)")
         }
+    }
+
+    private func show(_ mode: MainWindowMode) {
+        sidebarOver = false
+        self.mode = mode
     }
 
     private func setSidebarOver(_ over: Bool) {

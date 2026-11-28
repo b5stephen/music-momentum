@@ -9,6 +9,9 @@ import Foundation
 /// What the Mac lane can ask for. The lane draws and reports; Practice owns
 /// the loop and the model, so every meaning lives there.
 struct MarkerLaneActions {
+    /// Off where the lane only plays what's there (Lists' player bar): no
+    /// drawing loops, trimming, renaming, deleting or A·B. Practice makes them.
+    var canEdit = true
     /// A click on a clip; `chaining` is false for ⌘-click, which loops just it.
     var clip: (PlaybackScrubber.Marker, _ chaining: Bool) -> Void = { _, _ in }
     var point: (PlaybackScrubber.Marker) -> Void = { _ in }

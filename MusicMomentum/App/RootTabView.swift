@@ -18,6 +18,7 @@ struct RootTabView: View {
     /// and menu bar as well as the tab bar and the floating card's glow.
     @Binding var practicePalette: ArtworkPalette?
     @Environment(\.colorScheme) private var colorScheme
+    @State private var cover = CoverPalette()
     #if os(iOS)
     @State private var tab: TabID = .practice
     @State private var floats = false
@@ -31,6 +32,8 @@ struct RootTabView: View {
 
     var body: some View {
         content
+        .environment(cover)
+        .samplingCover(cover, controller: controller, sampleTrack: sampleTrack) { practicePalette = $0 }
         #if DEBUG
         .onChange(of: sampleTrack?.id, initial: true) { _, id in
             guard SampleSong.isRequested, let id, let duration = SampleSong.duration(of: id) else { return }
@@ -48,7 +51,7 @@ struct RootTabView: View {
         Group {
             if floats {
                 FloatingLayout(palette: practicePalette) {
-                    PracticeView(controller: controller, previewTrack: sampleTrack, savedIsBeside: true) { practicePalette = $0 }
+                    PracticeView(controller: controller, previewTrack: sampleTrack, savedIsBeside: true)
                 } saved: {
                     SavedSongsView(controller: controller, isBesidePractice: true, previewCurrentID: sampleTrack?.id) {}
                 }
@@ -64,7 +67,7 @@ struct RootTabView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Practice", systemImage: "guitars", value: .practice) {
-                PracticeView(controller: controller, previewTrack: sampleTrack) { practicePalette = $0 }
+                PracticeView(controller: controller, previewTrack: sampleTrack)
                     .environment(\.colorScheme, colorScheme)
             }
 
