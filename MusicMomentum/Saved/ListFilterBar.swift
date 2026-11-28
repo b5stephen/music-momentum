@@ -123,23 +123,31 @@ struct ListFilterBar: View {
                     .opacity(0.65)
             }
         }
-        .foregroundStyle(isSelected ? AnyShapeStyle(Color.accentText) : AnyShapeStyle(.primary))
+        .foregroundStyle(selectedTextStyle(isSelected: isSelected))
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .chipSurface(isSelected: isSelected, isBesidePractice: isBesidePractice)
+    }
+
+    private func selectedTextStyle(isSelected: Bool) -> AnyShapeStyle {
+        guard isSelected else { return AnyShapeStyle(.primary) }
+        return isBesidePractice ? AnyShapeStyle(Color.systemBackground) : AnyShapeStyle(Color.accentText)
     }
 }
 
 private extension View {
     /// Beside the card the chips are glass, as Practice's pills are, so they
-    /// take on the cover's glow; a system fill there read as disabled.
+    /// take on the cover's glow; a system fill there read as disabled. The
+    /// chosen one is a solid fill of the text colour, as Music's filter chips
+    /// are: coral-tinted glass there fought the cover's colours around it.
     @ViewBuilder
     func chipSurface(isSelected: Bool, isBesidePractice: Bool) -> some View {
         if isBesidePractice {
-            glassEffect(
-                isSelected ? Glass.regular.tint(Color.accentColor.opacity(0.3)).interactive() : Glass.regular.interactive(),
-                in: .capsule
-            )
+            if isSelected {
+                background(Color.label, in: .capsule)
+            } else {
+                glassEffect(.regular.interactive(), in: .capsule)
+            }
         } else if isSelected {
             background {
                 Capsule()
