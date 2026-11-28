@@ -345,19 +345,6 @@ struct SavedSidebarView: View {
 
             Spacer(minLength: 0)
 
-            Button {
-                showMode(.lists)
-            } label: {
-                Image(systemName: "rectangle.3.group")
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 26, height: 26)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .help("Lists view (\u{2318}2)")
-            .accessibilityLabel("Lists View")
-
             Menu {
                 Picker("Sort By", selection: $order) {
                     ForEach(SongOrder.allCases) { order in
