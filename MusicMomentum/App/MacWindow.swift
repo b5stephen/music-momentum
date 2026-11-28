@@ -213,7 +213,7 @@ struct MacWindow: View {
                     .help("Lists (\u{2318}2)")
                     .tag(DisplayChoice.mode(.lists))
                 Label("Mini Player", systemImage: "pip")
-                    .help("Mini player (\u{2325}\u{2318}M)")
+                    .help("Mini Player (\u{2325}\u{2318}M)")
                     .tag(DisplayChoice.mini)
                     .disabled(sampleTrack == nil && controller.selectedSong == nil)
             }
