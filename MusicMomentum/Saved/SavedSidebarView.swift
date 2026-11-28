@@ -23,7 +23,6 @@ struct SavedSidebarView: View {
     let onAdd: () -> Void
 
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.showMainWindowMode) private var showMode
     @Query(sort: \SavedSong.lastPracticed, order: .reverse)
     private var recentlyChanged: [SavedSong]
     @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
@@ -318,12 +317,6 @@ struct SavedSidebarView: View {
                         }
                     }
                     .pickerStyle(.inline)
-                }
-                Divider()
-                Button {
-                    showMode(.lists)
-                } label: {
-                    Label("Show Lists View", systemImage: "rectangle.3.group")
                 }
             } label: {
                 HStack(spacing: 4) {
