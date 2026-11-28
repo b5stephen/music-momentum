@@ -346,16 +346,20 @@ struct SavedSongsView: View {
                                     } label: {
                                         Label("Manage Lists\u{2026}", systemImage: "list.bullet")
                                     }
-                                    // An inline picker's own label never shows in
-                                    // an iOS menu; the section header is the one
-                                    // way to say what Songs and Lists choose.
+                                    // Toggles, not an inline picker: an inline picker
+                                    // is its own untitled menu section on iOS, so
+                                    // neither its label nor a Section wrapped
+                                    // around it shows as a header.
                                     Section("View As") {
-                                        Picker("View As", selection: $layout) {
-                                            ForEach(SavedLayout.allCases) { layout in
-                                                Label(layout.title, systemImage: layout.systemImage).tag(layout)
+                                        ForEach(SavedLayout.allCases) { choice in
+                                            Toggle(isOn: Binding {
+                                                layout == choice
+                                            } set: { isOn in
+                                                if isOn { layout = choice }
+                                            }) {
+                                                Label(choice.title, systemImage: choice.systemImage)
                                             }
                                         }
-                                        .pickerStyle(.inline)
                                     }
                                 }
                             } label: {
@@ -650,16 +654,17 @@ struct SavedSongsView: View {
             withAnimation(.snappy) { collapsed.toggle(folder.id) }
         } label: {
             // Flush with the artwork's edge: centred in the artwork's column,
-            // the icon read as indented. Beside the card, where a
-            // headline-sized folder looked lost, it's nearly the artwork's
-            // width, so the name starts where the song titles do.
+            // the icon read as indented. Beside the card it sits in the
+            // artwork's column, so the name starts where the song titles do;
+            // a 34pt icon and title3 name there made the folders loom over
+            // the card on a wide iPad.
             HStack(spacing: isBesidePractice ? 12 : 8) {
                 Image(systemName: folder.isAll ? "music.note.list" : folder.list == nil ? "tray" : "folder")
-                    .font(isBesidePractice ? .system(size: 34, weight: .light) : .headline)
+                    .font(isBesidePractice ? .title2.weight(.light) : .headline)
                     .foregroundStyle(Color.secondaryLabel)
                     .frame(width: isBesidePractice ? 48 : nil, alignment: .leading)
                 Text(folder.title)
-                    .font(isBesidePractice ? .title3.weight(.semibold) : .headline)
+                    .font(.headline)
                     .foregroundStyle(Color.label)
                     .lineLimit(1)
                 Spacer(minLength: 8)
