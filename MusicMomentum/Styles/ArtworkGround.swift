@@ -19,6 +19,9 @@ struct ArtworkGround: ViewModifier {
     /// Paints the window's own background instead of this view's: a split
     /// view's columns cover anything drawn behind it.
     var paintsWindow = false
+    /// Off when the colours go because the window changed view rather than
+    /// because the song has none, which fades them out.
+    var fadesOut = true
     #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var clock = DriftClock()
@@ -42,14 +45,17 @@ struct ArtworkGround: ViewModifier {
                 // Empty, the window turned see-through until a cover's
                 // colours arrived.
                 // The mesh's colours animate from one cover to the next, but
-                // appear and go at once: fading in, they made coming back from
+                // appear at once: fading in, they made coming back from
                 // Lists, and launching into a remembered song, look like a
                 // song change.
                 .containerBackground(for: .window) {
                     ZStack {
                         Color.systemBackground
                         if let palette {
-                            backdrop(palette).transition(.identity)
+                            backdrop(palette).transition(.asymmetric(
+                                insertion: .identity,
+                                removal: fadesOut ? .opacity : .identity
+                            ))
                         }
                     }
                     .animation(.easeInOut(duration: 0.8), value: palette)

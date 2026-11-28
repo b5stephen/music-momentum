@@ -65,7 +65,12 @@ struct MacWindow: View {
             }
         }
         // Lists keeps the system look; only its player bar takes the cover.
-        .modifier(ArtworkGround(palette: mode == .practice ? palette : nil, isPlaying: controller.isPlaying, paintsWindow: paintsWindow))
+        .modifier(ArtworkGround(
+            palette: mode == .practice ? palette : nil,
+            isPlaying: controller.isPlaying,
+            paintsWindow: paintsWindow,
+            fadesOut: mode == .practice
+        ))
         .frame(minWidth: Self.minWindowSize.width, minHeight: Self.minWindowSize.height)
         .environment(\.showMainWindowMode, .init { show($0) })
         .onAppear {
