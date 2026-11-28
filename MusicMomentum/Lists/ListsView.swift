@@ -85,6 +85,11 @@ struct ListsView: View {
     @State private var searchTerm = ""
     @State private var selection = Set<PersistentIdentifier>()
     @State private var detailHeight: CGFloat = 0
+    /// The song cell under the pointer, whose artwork offers play. Only the
+    /// Song column: a `Table` row has no hover, and its other cells' hover
+    /// came and went unreliably (the Speed button's cell never reported it),
+    /// so a row pieced together from them stuck on or never lit.
+    @State private var hoveredRow: PersistentIdentifier?
     /// Enough of the table to keep choosing songs with the bar expanded:
     /// the headers, about five rows and the selection bar.
     private static let tableRoom: CGFloat = 300
@@ -322,6 +327,7 @@ struct ListsView: View {
                 Table(selection: $selection, sortOrder: $sortOrder) {
                     TableColumn("Song", sortUsing: TableSort(field: .title)) { item in
                         songCell(item.song)
+                            .songHover(item.id, $hoveredRow)
                     }
                     .width(min: 220, ideal: 290)
 
@@ -447,6 +453,11 @@ struct ListsView: View {
     private func songCell(_ song: SavedSong) -> some View {
         HStack(spacing: 10) {
             SavedSongArtwork(song: song, side: 32, isLoading: loadingID == song.songID)
+                .overlay {
+                    if hoveredRow == song.persistentModelID, loadingID != song.songID {
+                        playButton(song)
+                    }
+                }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(song.title)
@@ -466,6 +477,26 @@ struct ListsView: View {
         }
         .padding(.vertical, 2)
         .contentShape(.rect)
+    }
+
+    /// Over the artwork of the row under the pointer, as Music does. Unlike a
+    /// double-click it plays as well as loads; on the song already loaded it
+    /// plays or pauses.
+    private func playButton(_ song: SavedSong) -> some View {
+        let pauses = isLoaded(song) && controller.isPlaying
+        return Button {
+            play(song)
+        } label: {
+            Image(systemName: pauses ? "pause.fill" : "play.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(.black.opacity(0.5), in: .rect(cornerRadius: 6))
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .help(pauses ? "Pause" : "Play")
+        .accessibilityLabel(pauses ? "Pause \(song.title)" : "Play \(song.title)")
     }
 
     private func listsCell(_ song: SavedSong) -> some View {
@@ -660,6 +691,11 @@ struct ListsView: View {
 
     @ViewBuilder
     private func rowContextMenu(for song: SavedSong) -> some View {
+        Button { play(song) } label: {
+            isLoaded(song) && controller.isPlaying
+                ? Label("Pause", systemImage: "pause")
+                : Label("Play", systemImage: "play")
+        }
         Button { load(song) } label: { Label("Load", systemImage: "music.note") }
         Button {
             load(song)
@@ -742,7 +778,15 @@ struct ListsView: View {
         }
     }
 
-    private func load(_ song: SavedSong) {
+    private func play(_ song: SavedSong) {
+        if isLoaded(song), controller.selectedSong != nil {
+            controller.togglePlayPause()
+        } else {
+            load(song, andPlay: true)
+        }
+    }
+
+    private func load(_ song: SavedSong, andPlay: Bool = false) {
         loadingID = song.songID
         Task {
             // A newer pick's row owns the spinner by now.
@@ -752,7 +796,9 @@ struct ListsView: View {
                 return
             }
             do {
-                _ = try await controller.select(saved: song)
+                _ = andPlay
+                    ? try await controller.play(saved: song)
+                    : try await controller.select(saved: song)
             } catch {
                 lookupError = error is SongGoneError
                     ? error.localizedDescription
@@ -893,5 +939,18 @@ private struct SpeedPopover: View {
 #Preview("Empty library", traits: .fixedLayout(width: 980, height: 640)) {
     ListsView(controller: PlaybackController(), playerExpanded: .constant(false))
         .modelContainer(try! AppSchema.inMemoryContainer())
+}
+private extension View {
+    func songHover(_ row: PersistentIdentifier, _ hovered: Binding<PersistentIdentifier?>) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onHover { inside in
+                if inside {
+                    hovered.wrappedValue = row
+                } else if hovered.wrappedValue == row {
+                    hovered.wrappedValue = nil
+                }
+            }
+    }
 }
 #endif

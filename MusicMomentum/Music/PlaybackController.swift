@@ -562,6 +562,15 @@ final class PlaybackController {
         play()
     }
 
+    /// The Mac Lists view's play button over a song's artwork, the other
+    /// exception to choosing never starting playback: the user pressed a play
+    /// glyph, not a row. Double-click and Return there still only load.
+    func play(saved: SavedSong) async throws -> Bool {
+        guard try await select(saved: saved) else { return false }
+        play()
+        return true
+    }
+
     func markerChanged(_ marker: SongMarker) {
         guard let loop else { return }
         var segments = loop.segments
