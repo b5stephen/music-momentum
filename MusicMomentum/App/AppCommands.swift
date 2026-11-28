@@ -188,6 +188,12 @@ struct AppCommands: Commands {
                 .keyboardShortcut(mode == .practice ? "1" : "2")
                 .disabled(window == nil)
             }
+            // The third of the toolbar's views, so it's numbered with them.
+            Button(miniPlayer.isMiniOpen ? "Show Main Window" : "Mini Player") {
+                miniPlayer.toggle(open: openWindow, dismiss: dismissWindow)
+            }
+            .keyboardShortcut("3")
+            .disabled(!miniPlayer.isMiniOpen && practice?.hasSong != true)
             Button(window?.playerExpanded == true ? "Collapse Player" : "Expand Player") { window?.togglePlayer() }
                 .keyboardShortcut("p", modifiers: [.command, .option])
                 .disabled(window?.mode != .lists || practice?.hasSong != true)
@@ -205,14 +211,6 @@ struct AppCommands: Commands {
             Button("Fit Timeline to Song") { practice?.zoomToFit() }
                 .keyboardShortcut("0")
                 .disabled(!canSeek || practice?.canZoomOut != true)
-        }
-
-        CommandGroup(after: .windowArrangement) {
-            Button(miniPlayer.isMiniOpen ? "Show Main Window" : "Mini Player") {
-                miniPlayer.toggle(open: openWindow, dismiss: dismissWindow)
-            }
-            .keyboardShortcut("m", modifiers: [.command, .option])
-            .disabled(!miniPlayer.isMiniOpen && practice?.hasSong != true)
         }
         #endif
     }

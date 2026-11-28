@@ -192,7 +192,7 @@ struct MiniPlayerView: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .help("Open the full window (\u{2325}\u{2318}M)")
+        .help("Open the full window (\u{2318}3)")
         .accessibilityLabel("Open the full window")
     }
 }

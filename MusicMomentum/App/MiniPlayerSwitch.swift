@@ -48,7 +48,7 @@ final class MiniPlayerSwitch {
         isMiniOpen = true
     }
 
-    /// However the mini player went away (its own button, ⌥⌘M, ⌘W), the main
+    /// However the mini player went away (its own button, ⌘3, ⌘W), the main
     /// window it hid comes back, so closing it never leaves the app with no
     /// window.
     func miniDisappeared() {

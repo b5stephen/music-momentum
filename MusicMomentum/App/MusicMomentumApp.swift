@@ -81,7 +81,7 @@ struct MusicMomentumApp: App {
         #if os(macOS)
         // About 450 by 120, so the window is the card: no title bar, not
         // resizable, and above other apps' windows, for playing along beside
-        // a DAW or a tab app. Its own menu item is removed for ⌥⌘M's, which
+        // a DAW or a tab app. Its own menu item is removed for View > Mini Player's (⌘3), which
         // also hides the main window.
         Window("Mini Player", id: MiniPlayerSwitch.miniID) {
             unlessPreviewing {
