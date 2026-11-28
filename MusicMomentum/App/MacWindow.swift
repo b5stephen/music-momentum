@@ -171,12 +171,14 @@ struct MacWindow: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
+        ToolbarItem(placement: .primaryAction) {
             Button {
                 pick(.change)
             } label: {
+                // The glass hugged the label too tightly for a word pair.
                 Label("Change Song", systemImage: "music.note")
                     .labelStyle(.titleAndIcon)
+                    .padding(.horizontal, 6)
             }
             .disabled(!controller.canUseMusic)
             .help("Change song without saving it (\u{2318}O)")
