@@ -204,10 +204,10 @@ struct MacWindow: View {
                     }
                 }
             )) {
-                Label("Practice", systemImage: "guitars")
+                Label("Practice", systemImage: "dial.medium")
                     .help("Practice (\u{2318}1)")
                     .tag(DisplayChoice.mode(.practice))
-                Label("Lists", systemImage: "list.bullet.rectangle")
+                Label("Lists", systemImage: "list.bullet")
                     .help("Lists (\u{2318}2)")
                     .tag(DisplayChoice.mode(.lists))
                 Label("Mini Player", systemImage: "pip")
