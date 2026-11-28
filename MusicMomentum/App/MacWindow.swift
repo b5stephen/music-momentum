@@ -71,6 +71,7 @@ struct MacWindow: View {
         .onAppear {
             TextFieldFocus.install()
             ABEndKey.install()
+            miniPlayer.showMode = { show($0) }
         }
         .background(WindowAccessor { miniPlayer.mainWindow = $0 })
         .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideWidth } action: { wide in

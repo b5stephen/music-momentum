@@ -33,6 +33,18 @@ final class MiniPlayerSwitch {
         }
     }
 
+    /// Set by `MacWindow`, so ⌘1 and ⌘2 can pick its view from the mini
+    /// player, where the hidden window has no focus to take the command.
+    @ObservationIgnored var showMode: ((MainWindowMode) -> Void)?
+
+    /// Leaves the mini player for one of the main window's views. A window
+    /// the user closed is reopened in whatever view it restores to.
+    func showMain(_ mode: MainWindowMode, open: OpenWindowAction, dismiss: DismissWindowAction) {
+        if mainWindow != nil { showMode?(mode) }
+        if isMiniOpen { dismiss(id: Self.miniID) }
+        showMain(open: open)
+    }
+
     /// Brings the main window forward, opening a new one if the user closed it.
     func showMain(open: OpenWindowAction) {
         NSApp.activate()

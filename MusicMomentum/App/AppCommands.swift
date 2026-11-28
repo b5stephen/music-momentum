@@ -180,18 +180,27 @@ struct AppCommands: Commands {
         #if os(macOS)
         // Only the Mac's timeline zooms.
         CommandGroup(before: .toolbar) {
+            // The mini player is the third of the toolbar's views, so the
+            // three are numbered and checked as one set, and ⌘1 or ⌘2 leaves
+            // it for that view.
             ForEach(MainWindowMode.allCases) { mode in
                 Toggle(mode.title, isOn: Binding(
-                    get: { window?.mode == mode },
-                    set: { _ in window?.showMode(mode) }
+                    get: { !miniPlayer.isMiniOpen && window?.mode == mode },
+                    set: { _ in
+                        if miniPlayer.isMiniOpen {
+                            miniPlayer.showMain(mode, open: openWindow, dismiss: dismissWindow)
+                        } else {
+                            window?.showMode(mode)
+                        }
+                    }
                 ))
                 .keyboardShortcut(mode == .practice ? "1" : "2")
-                .disabled(window == nil)
+                .disabled(window == nil && !miniPlayer.isMiniOpen)
             }
-            // The third of the toolbar's views, so it's numbered with them.
-            Button(miniPlayer.isMiniOpen ? "Show Main Window" : "Mini Player") {
-                miniPlayer.toggle(open: openWindow, dismiss: dismissWindow)
-            }
+            Toggle("Mini Player", isOn: Binding(
+                get: { miniPlayer.isMiniOpen },
+                set: { _ in miniPlayer.toggle(open: openWindow, dismiss: dismissWindow) }
+            ))
             .keyboardShortcut("3")
             .disabled(!miniPlayer.isMiniOpen && practice?.hasSong != true)
             Button(window?.playerExpanded == true ? "Collapse Player" : "Expand Player") { window?.togglePlayer() }
