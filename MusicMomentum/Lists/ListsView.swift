@@ -454,8 +454,8 @@ struct ListsView: View {
         HStack(spacing: 10) {
             SavedSongArtwork(song: song, side: 32, isLoading: loadingID == song.songID)
                 .overlay {
-                    if hoveredRow == song.persistentModelID, loadingID != song.songID {
-                        playButton(song)
+                    if loadingID != song.songID {
+                        playButton(song, isShown: hoveredRow == song.persistentModelID)
                     }
                 }
             VStack(alignment: .leading, spacing: 1) {
@@ -482,7 +482,11 @@ struct ListsView: View {
     /// Over the artwork of the row under the pointer, as Music does. Unlike a
     /// double-click it plays as well as loads; on the song already loaded it
     /// plays or pauses.
-    private func playButton(_ song: SavedSong) -> some View {
+    /// Always there and faded, not inserted, so the glyph can grow into
+    /// place as the wash comes up: an inserted view takes one transition for
+    /// the whole button. Quicker out than in, so a pointer run down the
+    /// column leaves a short trail rather than flickers.
+    private func playButton(_ song: SavedSong, isShown: Bool) -> some View {
         let pauses = isLoaded(song) && controller.isPlaying
         return Button {
             play(song)
@@ -490,12 +494,17 @@ struct ListsView: View {
             Image(systemName: pauses ? "pause.fill" : "play.fill")
                 .font(.system(size: 13))
                 .foregroundStyle(.white)
+                .scaleEffect(isShown ? 1 : 0.9)
                 .frame(width: 32, height: 32)
                 .background(.black.opacity(0.5), in: .rect(cornerRadius: 6))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .opacity(isShown ? 1 : 0)
+        .allowsHitTesting(isShown)
+        .animation(.easeOut(duration: isShown ? 0.15 : 0.1), value: isShown)
         .help(pauses ? "Pause" : "Play")
+        .accessibilityHidden(!isShown)
         .accessibilityLabel(pauses ? "Pause \(song.title)" : "Play \(song.title)")
     }
 
