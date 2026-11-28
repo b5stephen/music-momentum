@@ -41,13 +41,15 @@ struct ArtworkGround: ViewModifier {
                 .environment(\.systemColorScheme, systemScheme)
                 // Empty, the window turned see-through until a cover's
                 // colours arrived.
-                // The mesh's colours animate from one cover to the next, and
-                // fade in over the system background when there was none.
+                // The mesh's colours animate from one cover to the next, but
+                // appear and go at once: fading in, they made coming back from
+                // Lists, and launching into a remembered song, look like a
+                // song change.
                 .containerBackground(for: .window) {
                     ZStack {
                         Color.systemBackground
                         if let palette {
-                            backdrop(palette).transition(.opacity)
+                            backdrop(palette).transition(.identity)
                         }
                     }
                     .animation(.easeInOut(duration: 0.8), value: palette)
