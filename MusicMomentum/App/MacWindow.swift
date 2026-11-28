@@ -184,28 +184,40 @@ struct MacWindow: View {
         sharedToolbar
     }
 
-    /// In both modes: the mode switch, and the mini player.
+    /// The mini player is a third way to show the app, so it sits in the
+    /// mode switch rather than among the screen's own actions; choosing it
+    /// swaps windows and leaves `mode` as it was.
+    private enum DisplayChoice: Hashable {
+        case mode(MainWindowMode)
+        case mini
+    }
+
     @ToolbarContentBuilder
     private var sharedToolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            Picker("View", selection: $mode) {
-                ForEach(MainWindowMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
+            Picker("View", selection: Binding<DisplayChoice>(
+                get: { .mode(mode) },
+                set: { choice in
+                    switch choice {
+                    case .mode(let mode): show(mode)
+                    case .mini: miniPlayer.toggle(open: openWindow, dismiss: dismissWindow)
+                    }
                 }
+            )) {
+                Label("Practice", systemImage: "guitars")
+                    .help("Practice (\u{2318}1)")
+                    .tag(DisplayChoice.mode(.practice))
+                Label("Lists", systemImage: "list.bullet.rectangle")
+                    .help("Lists (\u{2318}2)")
+                    .tag(DisplayChoice.mode(.lists))
+                Label("Mini Player", systemImage: "pip")
+                    .help("Mini player (\u{2325}\u{2318}M)")
+                    .tag(DisplayChoice.mini)
+                    .disabled(sampleTrack == nil && controller.selectedSong == nil)
             }
             .pickerStyle(.segmented)
+            .labelStyle(.iconOnly)
             .fixedSize()
-            .help("Practice (\u{2318}1) or Lists (\u{2318}2)")
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                miniPlayer.toggle(open: openWindow, dismiss: dismissWindow)
-            } label: {
-                Label("Mini Player", systemImage: "pip")
-                    .labelStyle(.iconOnly)
-            }
-            .disabled(sampleTrack == nil && controller.selectedSong == nil)
-            .help("Mini player (\u{2325}\u{2318}M)")
         }
     }
 
