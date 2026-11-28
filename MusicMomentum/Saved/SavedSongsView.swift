@@ -110,6 +110,14 @@ struct SavedSongsView: View {
     /// Beside the card, the rows end as far from the window edge as the card
     /// sits from every edge, so the page reads as one set of margins.
     /// Clears the side index too, which otherwise sits over the speeds.
+    private var actionPlacement: ToolbarItemPlacement {
+        #if os(iOS)
+        isBesidePractice ? .topBarLeading : .primaryAction
+        #else
+        .primaryAction
+        #endif
+    }
+
     private var trailingInset: CGFloat { (isBesidePractice ? 28 : 16) + (showsIndex ? 14 : 0) }
 
     @State private var showPicker = false
@@ -249,13 +257,6 @@ struct SavedSongsView: View {
             .navigationBarTitleDisplayMode(isBesidePractice ? .inline : .automatic)
             #endif
             .conditionalSearchable(!recentlyChanged.isEmpty, text: $searchTerm)
-            // iPadOS pins a toolbar search field to the trailing corner and
-            // ignores `DefaultToolbarItem(kind: .search)`; beside the card the
-            // wide field there sat apart from the buttons, so it's minimised
-            // to a glyph that opens it.
-            #if os(iOS)
-            .searchToolbarBehavior(isBesidePractice ? .minimize : .automatic)
-            #endif
             // The selection bar shares the bottom edge with the tab bar,
             // which drew over its ends; Photos and Mail hide it the same way.
             #if os(iOS)
@@ -284,7 +285,7 @@ struct SavedSongsView: View {
                     // Hidden rather than disabled: a greyed glyph beside Add read
                     // as a second, broken add button.
                     if !recentlyChanged.isEmpty {
-                        ToolbarItem(placement: .primaryAction) {
+                        ToolbarItem(placement: actionPlacement) {
                             Menu {
                                 Picker("Sort By", selection: $order) {
                                     ForEach(SongOrder.allCases) { order in
@@ -301,7 +302,7 @@ struct SavedSongsView: View {
                             .accessibilityLabel("Sort")
                         }
                     }
-                    ToolbarItem(placement: .primaryAction) {
+                    ToolbarItem(placement: actionPlacement) {
                         if let list = activeSingleList {
                             Menu {
                                 Button {
@@ -333,7 +334,7 @@ struct SavedSongsView: View {
                         }
                     }
                     if !recentlyChanged.isEmpty || !lists.isEmpty {
-                        ToolbarItem(placement: .primaryAction) {
+                        ToolbarItem(placement: actionPlacement) {
                             Menu {
                                 if !filteredSongs.isEmpty {
                                     Button {
