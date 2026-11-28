@@ -84,6 +84,10 @@ struct ListsView: View {
     @State private var matchMode: ListFilter.MatchMode = .all
     @State private var searchTerm = ""
     @State private var selection = Set<PersistentIdentifier>()
+    @State private var detailHeight: CGFloat = 0
+    /// Enough of the table to keep choosing songs with the bar expanded:
+    /// the headers, about five rows and the selection bar.
+    private static let tableRoom: CGFloat = 300
     @State private var sortOrder = [TableSort(field: .title)]
     @State private var listPrompt: ListPrompt?
     @State private var showingSongPicker = false
@@ -197,8 +201,12 @@ struct ListsView: View {
         } detail: {
             detail
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    PlayerBar(controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded)
+                    PlayerBar(
+                        controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded,
+                        maxHeight: detailHeight - Self.tableRoom
+                    )
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailHeight = $0 }
         }
     }
 

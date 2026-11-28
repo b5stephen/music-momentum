@@ -17,6 +17,9 @@ struct PlayerBar: View {
     /// Stands in for a loaded song; see `SampleSong`.
     var sampleTrack: PracticeView.Track?
     @Binding var isExpanded: Bool
+    /// The tallest the bar may grow, so a short window keeps some of the
+    /// table above it.
+    var maxHeight: CGFloat = .infinity
 
     @Environment(CoverPalette.self) private var cover: CoverPalette?
     @Environment(\.onAccent) private var onAccent
@@ -28,6 +31,8 @@ struct PlayerBar: View {
 
     static let collapsedHeight: CGFloat = 92
     static let expandedHeight: CGFloat = 330
+    /// Below this the expanded layout's right column no longer fits.
+    private static let minExpandedHeight: CGFloat = 220
     private static let radius: CGFloat = 14
 
     private var track: PracticeView.Track? {
@@ -48,14 +53,18 @@ struct PlayerBar: View {
         return savedSongs.first { $0.matches(songID: track.id, catalogID: track.catalogID) }
     }
 
+    private var expandedHeight: CGFloat {
+        min(Self.expandedHeight, max(Self.minExpandedHeight, maxHeight))
+    }
+
     private var height: CGFloat {
-        let base = isExpanded ? Self.expandedHeight : Self.collapsedHeight
-        return min(max(base + drag, Self.collapsedHeight), Self.expandedHeight)
+        let base = isExpanded ? expandedHeight : Self.collapsedHeight
+        return min(max(base + drag, Self.collapsedHeight), expandedHeight)
     }
 
     /// Whichever detent the bar is nearer while it's dragged.
     private var showsExpanded: Bool {
-        height > (Self.collapsedHeight + Self.expandedHeight) / 2
+        height > (Self.collapsedHeight + expandedHeight) / 2
     }
 
     var body: some View {
@@ -207,7 +216,7 @@ struct PlayerBar: View {
                     SpeedWheelPicker(
                         speed: $controller.playbackRate,
                         savedSpeed: savedSong?.speed,
-                        diameter: 150,
+                        diameter: min(150, max(96, expandedHeight - 180)),
                         editRequest: speedEditRequest
                     )
                     VStack(spacing: 14) {
@@ -231,7 +240,7 @@ struct PlayerBar: View {
         .padding(.horizontal, 22)
         .padding(.top, 20)
         .padding(.bottom, 16)
-        .frame(height: Self.expandedHeight)
+        .frame(height: expandedHeight)
     }
 
     private var laneMarkers: [PlaybackScrubber.Marker] {
@@ -398,7 +407,7 @@ private struct OptionalGlass: ViewModifier {
 private let previewPalette = ArtworkPalette(cover: OKLCH(red: 0.43, green: 0.16, blue: 0.37))
 
 @MainActor
-private func barPreview(expanded: Bool, palette: ArtworkPalette? = previewPalette, resuming: Bool = false) -> some View {
+private func barPreview(expanded: Bool, maxHeight: CGFloat = .infinity, palette: ArtworkPalette? = previewPalette, resuming: Bool = false) -> some View {
     let container = try! AppSchema.inMemoryContainer()
     let context = container.mainContext
     let song = SavedSong.save(
@@ -426,7 +435,8 @@ private func barPreview(expanded: Bool, palette: ArtworkPalette? = previewPalett
         PlayerBar(
             controller: controller,
             sampleTrack: resuming ? nil : .init(id: "6", title: "Half Moon Motel", artistName: "The Velvet Arcade", palette: palette),
-            isExpanded: .constant(expanded)
+            isExpanded: .constant(expanded),
+            maxHeight: maxHeight
         )
     }
     .modelContainer(container)
@@ -438,6 +448,10 @@ private func barPreview(expanded: Bool, palette: ArtworkPalette? = previewPalett
 
 #Preview("Expanded", traits: .fixedLayout(width: 1100, height: 380)) {
     barPreview(expanded: true)
+}
+
+#Preview("Expanded, short window", traits: .fixedLayout(width: 1100, height: 280)) {
+    barPreview(expanded: true, maxHeight: 230)
 }
 
 #Preview("No palette", traits: .fixedLayout(width: 1100, height: 160)) {
