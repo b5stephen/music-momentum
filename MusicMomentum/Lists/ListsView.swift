@@ -453,11 +453,6 @@ struct ListsView: View {
     private func songCell(_ song: SavedSong) -> some View {
         HStack(spacing: 10) {
             SavedSongArtwork(song: song, side: 32, isLoading: loadingID == song.songID)
-                .overlay {
-                    if loadingID != song.songID {
-                        playButton(song, isShown: hoveredRow == song.persistentModelID)
-                    }
-                }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(song.title)
@@ -474,38 +469,19 @@ struct ListsView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            Spacer(minLength: 8)
+            playButton(song, isShown: hoveredRow == song.persistentModelID && loadingID != song.songID)
         }
         .padding(.vertical, 2)
         .contentShape(.rect)
     }
 
-    /// Over the artwork of the row under the pointer, as Music does. Unlike a
-    /// double-click it plays as well as loads; on the song already loaded it
-    /// plays or pauses.
-    /// Always there and faded, not inserted, so the glyph can grow into
-    /// place as the wash comes up: an inserted view takes one transition for
-    /// the whole button. Quicker out than in, so a pointer run down the
-    /// column leaves a short trail rather than flickers.
     private func playButton(_ song: SavedSong, isShown: Bool) -> some View {
-        let pauses = isLoaded(song) && controller.isPlaying
-        return Button {
-            play(song)
-        } label: {
-            Image(systemName: pauses ? "pause.fill" : "play.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(.white)
-                .scaleEffect(isShown ? 1 : 0.9)
-                .frame(width: 32, height: 32)
-                .background(.black.opacity(0.5), in: .rect(cornerRadius: 6))
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .opacity(isShown ? 1 : 0)
-        .allowsHitTesting(isShown)
-        .animation(.easeOut(duration: isShown ? 0.15 : 0.1), value: isShown)
-        .help(pauses ? "Pause" : "Play")
-        .accessibilityHidden(!isShown)
-        .accessibilityLabel(pauses ? "Pause \(song.title)" : "Play \(song.title)")
+        RowPlayButton(
+            title: song.title,
+            pauses: isLoaded(song) && controller.isPlaying,
+            isShown: isShown
+        ) { play(song) }
     }
 
     private func listsCell(_ song: SavedSong) -> some View {
@@ -949,6 +925,40 @@ private struct SpeedPopover: View {
     ListsView(controller: PlaybackController(), playerExpanded: .constant(false))
         .modelContainer(try! AppSchema.inMemoryContainer())
 }
+/// At the Song column's trailing end of the row under the pointer: plays
+/// as well as loads, unlike a double-click, and on the song already playing
+/// pauses. A coral tint, not a fill, since solid coral is for looping; white
+/// on a selected row, whose fill is coral. Darkening the artwork under a
+/// glyph, as Music does, made the column flicker as the pointer crossed it.
+/// Always laid out and faded, so the title truncates the same either way.
+private struct RowPlayButton: View {
+    let title: String
+    let pauses: Bool
+    let isShown: Bool
+    let action: () -> Void
+
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        let onSelection = prominence == .increased
+        Button(action: action) {
+            Image(systemName: pauses ? "pause.fill" : "play.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(onSelection ? Color.white : Color.accentText)
+                .frame(width: 26, height: 26)
+                .background(onSelection ? AnyShapeStyle(.white.opacity(0.22)) : AnyShapeStyle(.tint.opacity(0.14)), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .opacity(isShown ? 1 : 0)
+        .allowsHitTesting(isShown)
+        .animation(.easeOut(duration: isShown ? 0.15 : 0.1), value: isShown)
+        .help(pauses ? "Pause" : "Play")
+        .accessibilityHidden(!isShown)
+        .accessibilityLabel(pauses ? "Pause \(title)" : "Play \(title)")
+    }
+}
+
 private extension View {
     func songHover(_ row: PersistentIdentifier, _ hovered: Binding<PersistentIdentifier?>) -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
