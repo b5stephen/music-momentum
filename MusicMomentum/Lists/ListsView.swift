@@ -361,6 +361,13 @@ struct ListsView: View {
                     load(song)
                     return .handled
                 }
+                // The table takes Space before the menu's Play does, which
+                // left a teacher clicking through the list unable to pause.
+                .onKeyPress(.space) {
+                    guard controller.selectedSong != nil else { return .ignored }
+                    controller.togglePlayPause()
+                    return .handled
+                }
             }
 
             if !selection.isEmpty {
