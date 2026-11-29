@@ -25,16 +25,12 @@ struct SpeedChip: View {
     private var savedPercent: Int? { savedSpeed.map { Int(($0 * 100).rounded()) } }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 1) {
-            // Held at the widest speed's width, so the chip and the knob's
-            // popover don't shift between 99 and 100.
-            Text("100")
-                .hidden()
-                .overlay(alignment: .trailing) { Text("\(speedPercent)") }
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-            Text("%")
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .opacity(0.6)
+        // Held at the widest speed's width, so the chip and the knob's
+        // popover don't shift between 99 and 100; the reading is centred in
+        // it, since trailing left two-digit speeds sitting off to one side.
+        ZStack {
+            percentLabel(100).hidden()
+            percentLabel(speedPercent)
         }
         .monospacedDigit()
         .padding(.horizontal, 9)
@@ -59,6 +55,16 @@ struct SpeedChip: View {
         .accessibilityAction { showsWheel = true }
         .accessibilityAdjustableAction { direction in
             controller.stepSpeed(up: direction == .increment)
+        }
+    }
+
+    private func percentLabel(_ percent: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("\(percent)")
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+            Text("%")
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .opacity(0.6)
         }
     }
 

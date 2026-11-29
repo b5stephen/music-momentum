@@ -106,34 +106,61 @@ struct PlayerBar: View {
 
     // MARK: - Collapsed
 
+    /// As the window narrows, the ±10 skips go first, then the cover, then
+    /// the times, with the spacing tightened, so the narrowest Lists (a 720pt
+    /// window beside the widest sidebar) still fits. Speed, play, Loop and the
+    /// chevron always stay: the speed chip used to be the one control without
+    /// a fixed width, so it was squeezed to "…" first. `ViewThatFits` measures
+    /// each row at its ideal width, so the flexible parts give their minimums
+    /// as their ideal.
     private func collapsed(_ track: PracticeView.Track, clips: [SongMarker]) -> some View {
-        HStack(spacing: 18) {
-            CoverArt(artwork: track.artwork, songID: track.id, side: 60, radius: 7)
-                .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-            titleBlock(track, size: 15)
-                .frame(width: 190, alignment: .leading)
-            VStack(alignment: .leading, spacing: 8) {
-                loopMenu(clips, size: 12)
-                HStack(spacing: 10) {
-                    timeText(controller.playbackTime)
-                    LoopProgressBar(time: controller.playbackTime, duration: controller.duration, loops: controller.loop?.ranges ?? [])
-                    timeText(controller.duration ?? 0)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            HStack(spacing: 12) {
-                SpeedChip(controller: controller, savedSpeed: savedSong?.speed, palette: track.palette, editRequest: speedEditRequest)
-                Rectangle().fill(.primary.opacity(0.2)).frame(width: 1, height: 26)
-                skipButton("backward.end.fill", label: "Previous loop", clip: controller.clip(.previous, in: clips))
-                playButton(side: 42)
-                skipButton("forward.end.fill", label: "Next loop", clip: controller.clip(.next, in: clips))
-                loopButton
-                chevron(up: true)
-            }
+        ViewThatFits(in: .horizontal) {
+            collapsedRow(track, clips: clips, showsCover: true, showsSkips: true)
+            collapsedRow(track, clips: clips, showsCover: true, showsSkips: false)
+            collapsedRow(track, clips: clips, showsCover: false, showsSkips: false)
+            collapsedRow(track, clips: clips, showsCover: false, showsSkips: false, compact: true)
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
         .frame(height: Self.collapsedHeight)
+    }
+
+    private func collapsedRow(_ track: PracticeView.Track, clips: [SongMarker], showsCover: Bool, showsSkips: Bool, compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 12 : 18) {
+            if showsCover {
+                CoverArt(artwork: track.artwork, songID: track.id, side: 60, radius: 7)
+                    .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+            }
+            titleBlock(track, size: 15)
+                .frame(minWidth: 90, idealWidth: 90, maxWidth: 190, alignment: .leading)
+                .layoutPriority(1)
+            VStack(alignment: .leading, spacing: 8) {
+                loopMenu(clips, size: 12, truncates: compact)
+                HStack(spacing: 10) {
+                    if !compact { timeText(controller.playbackTime) }
+                    LoopProgressBar(time: controller.playbackTime, duration: controller.duration, loops: controller.loop?.ranges ?? [])
+                    if !compact { timeText(controller.duration ?? 0) }
+                }
+            }
+            .frame(minWidth: compact ? 100 : 160, idealWidth: compact ? 100 : 160, maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: compact ? 8 : 12) {
+                SpeedChip(controller: controller, savedSpeed: savedSong?.speed, palette: track.palette, editRequest: speedEditRequest)
+                    .fixedSize()
+                if !compact {
+                    Rectangle().fill(.primary.opacity(0.2)).frame(width: 1, height: 26)
+                }
+                if showsSkips {
+                    iconButton("gobackward.10", label: "Back 10 seconds", help: "Back 10 seconds (\u{2190})", size: 16, side: 30) { controller.skip(by: -10) }
+                }
+                playButton(side: 42)
+                if showsSkips {
+                    iconButton("goforward.10", label: "Forward 10 seconds", help: "Forward 10 seconds (\u{2192})", size: 16, side: 30) { controller.skip(by: 10) }
+                }
+                loopButton(glass: false)
+                chevron(up: true)
+            }
+            .fixedSize()
+        }
     }
 
     // MARK: - Expanded
@@ -184,7 +211,7 @@ struct PlayerBar: View {
                         }
                         HStack(spacing: 10) {
                             iconButton("backward.end.alt", label: "Restart", help: "Restart (\u{2318}\u{2190})", glass: true) { controller.restart() }
-                            loopButton
+                            loopButton(glass: true)
                         }
                     }
                 }
@@ -240,7 +267,7 @@ struct PlayerBar: View {
         }
     }
 
-    private func loopMenu(_ clips: [SongMarker], size: CGFloat) -> some View {
+    private func loopMenu(_ clips: [SongMarker], size: CGFloat, truncates: Bool = false) -> some View {
         LoopScopeMenu(controller: controller, markers: savedSong?.sortedMarkers ?? [], chevronSize: size * 0.7) {
             Text(controller.loopCaption(clips: clips))
                 .font(.system(size: size, weight: .medium))
@@ -248,7 +275,7 @@ struct PlayerBar: View {
                 .lineLimit(1)
         }
         .foregroundStyle(.primary.opacity(controller.isLoopOn ? 1 : 0.6))
-        .fixedSize()
+        .fixedSize(horizontal: !truncates, vertical: false)
     }
 
     private func timeText(_ time: TimeInterval) -> some View {
@@ -256,22 +283,6 @@ struct PlayerBar: View {
             .font(.system(size: 11, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(.secondary)
-    }
-
-    private func skipButton(_ systemImage: String, label: String, clip: SongMarker?) -> some View {
-        Button {
-            if let clip { controller.choose(clip) }
-        } label: {
-            Image(systemName: systemImage)
-                .font(.system(size: 16))
-                .frame(width: 30, height: 30)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .disabled(clip == nil)
-        .opacity(clip == nil ? 0.35 : 1)
-        .help(clip.map { "\(label): \($0.name)" } ?? "No \(label.lowercased())")
-        .accessibilityLabel(label)
     }
 
     /// A solid text-colour fill with dark ink, as on Practice.
@@ -291,20 +302,21 @@ struct PlayerBar: View {
         .accessibilityLabel(controller.isPlaying ? "Pause" : "Play")
     }
 
-    private var loopButton: some View {
+    /// iPhone's round glyph, filled coral when on. Glass while off only
+    /// beside the expanded layout's glass Restart.
+    private func loopButton(glass: Bool) -> some View {
         Button {
             controller.toggleLoop()
         } label: {
-            Label("Loop", systemImage: "repeat")
-                .font(.system(size: 13, weight: .semibold))
+            Image(systemName: "repeat")
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(controller.isLoopOn ? AnyShapeStyle(onAccent) : AnyShapeStyle(.primary))
-                .padding(.horizontal, 12)
-                .frame(height: 30)
+                .frame(width: 30, height: 30)
                 .background {
-                    if controller.isLoopOn { Capsule().fill(.tint) }
+                    if controller.isLoopOn { Circle().fill(.tint) }
                 }
-                .modifier(LoopGlass(isOn: controller.isLoopOn))
-                .contentShape(.capsule)
+                .modifier(OptionalGlass(isOn: glass && !controller.isLoopOn))
+                .contentShape(.circle)
         }
         .buttonStyle(.plain)
         .help("Loop on or off (L)")
@@ -314,12 +326,13 @@ struct PlayerBar: View {
 
     private func iconButton(
         _ systemImage: String, label: String, help: String, glass: Bool = false,
+        size: CGFloat? = nil, side: CGFloat? = nil,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: glass ? 13 : 20, weight: glass ? .semibold : .regular))
-                .frame(width: glass ? 30 : 36, height: glass ? 30 : 36)
+                .font(.system(size: size ?? (glass ? 13 : 20), weight: glass ? .semibold : .regular))
+                .frame(width: side ?? (glass ? 30 : 36), height: side ?? (glass ? 30 : 36))
                 .modifier(OptionalGlass(isOn: glass))
                 .contentShape(.circle)
         }
@@ -339,15 +352,6 @@ struct PlayerBar: View {
         .buttonStyle(.plain)
         .help(up ? "Expand the player" : "Collapse the player")
         .accessibilityLabel(up ? "Expand player" : "Collapse player")
-    }
-}
-
-/// Glass while off; on, the solid fill behind it stands alone.
-private struct LoopGlass: ViewModifier {
-    let isOn: Bool
-
-    func body(content: Content) -> some View {
-        if isOn { content } else { content.modifier(ButtonGlass()) }
     }
 }
 
@@ -400,6 +404,14 @@ private func barPreview(expanded: Bool, maxHeight: CGFloat = .infinity, palette:
 }
 
 #Preview("Collapsed", traits: .fixedLayout(width: 1100, height: 160)) {
+    barPreview(expanded: false)
+}
+
+#Preview("Collapsed, narrow", traits: .fixedLayout(width: 560, height: 160)) {
+    barPreview(expanded: false)
+}
+
+#Preview("Collapsed, narrowest", traits: .fixedLayout(width: 440, height: 160)) {
     barPreview(expanded: false)
 }
 
