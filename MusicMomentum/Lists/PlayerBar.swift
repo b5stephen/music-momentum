@@ -26,8 +26,6 @@ struct PlayerBar: View {
     @Query private var savedSongs: [SavedSong]
     @State private var viewport = TimelineViewport()
     @State private var speedEditRequest = 0
-    /// How far the handle has been dragged up, while it's held.
-    @State private var drag: CGFloat = 0
 
     static let collapsedHeight: CGFloat = 92
     static let expandedHeight: CGFloat = 330
@@ -56,16 +54,6 @@ struct PlayerBar: View {
         min(Self.expandedHeight, max(Self.minExpandedHeight, maxHeight))
     }
 
-    private var height: CGFloat {
-        let base = isExpanded ? expandedHeight : Self.collapsedHeight
-        return min(max(base + drag, Self.collapsedHeight), expandedHeight)
-    }
-
-    /// Whichever detent the bar is nearer while it's dragged.
-    private var showsExpanded: Bool {
-        height > (Self.collapsedHeight + expandedHeight) / 2
-    }
-
     var body: some View {
         if let track {
             bar(track)
@@ -86,15 +74,14 @@ struct PlayerBar: View {
     private func bar(_ track: PracticeView.Track) -> some View {
         let clips = savedSong?.sortedClips ?? []
         return Group {
-            if showsExpanded {
+            if isExpanded {
                 expanded(track, clips: clips)
             } else {
                 collapsed(track, clips: clips)
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: height, alignment: .top)
-        .overlay(alignment: .top) { handle }
+        .frame(height: isExpanded ? expandedHeight : Self.collapsedHeight, alignment: .top)
         .modifier(ArtworkGround(palette: track.palette, isPlaying: controller.isPlaying))
         .background { if track.palette == nil { Rectangle().fill(.bar) } }
         .clipped()
@@ -111,36 +98,6 @@ struct PlayerBar: View {
             guard let duration = controller.duration else { return }
             viewport.follow(playhead: new, previous: old, duration: duration)
         }
-    }
-
-    // MARK: - Handle
-
-    /// Drags between the two heights, snapping to the nearer; a click toggles.
-    private var handle: some View {
-        Capsule()
-            .fill(.primary.opacity(0.32))
-            .frame(width: 38, height: 5)
-            .frame(width: 90, height: 16)
-            .contentShape(.rect)
-            .onTapGesture { toggle() }
-            .gesture(
-                DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                    .onChanged { drag = -$0.translation.height }
-                    .onEnded { _ in
-                        let expand = showsExpanded
-                        withAnimation(.snappy) {
-                            isExpanded = expand
-                            drag = 0
-                        }
-                    }
-            )
-            .pointerStyle(.rowResize)
-            .help(isExpanded ? "Drag down or click to collapse" : "Drag up or click to expand")
-            .accessibilityElement()
-            .accessibilityLabel("Player height")
-            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { toggle() }
     }
 
     private func toggle() {
