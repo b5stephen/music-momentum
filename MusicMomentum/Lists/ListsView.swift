@@ -108,8 +108,10 @@ struct ListsView: View {
     @State private var listPopoverSong: SavedSong?
     @State private var lookupError: String?
     @State private var loadingID: String?
-    /// Matched by eye to the Library rows' default insets.
-    private static let listRowPadding = EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+    /// Only vertical: the sidebar adds its own margin either side of a row
+    /// whose insets are cleared, and 10pt here set the lists in from the
+    /// Library rows.
+    private static let listRowPadding = EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0)
 
     private var activeList: PracticeList? {
         guard case let .list(id) = sidebarItem else { return nil }
