@@ -58,6 +58,10 @@ struct SpeedWheelPicker: View {
     var startsEditing = false
     /// Opens the readout for typing each time it changes, for Set Speed….
     var editRequest = 0
+    /// Told when the readout starts and stops taking typing, so a sheet
+    /// around the knob can hand Return and Escape to the field meanwhile:
+    /// on the Mac a default button takes Return before the field's submit.
+    var onTypingChanged: ((Bool) -> Void)? = nil
     #if os(macOS)
     @State private var clickAway: Any?
     #else
@@ -148,6 +152,7 @@ struct SpeedWheelPicker: View {
             .animation(.snappy(duration: 0.25), value: savedPercent.map { $0 == currentPercent })
             .onAppear { if startsEditing { beginEditing() } }
             .onChange(of: editRequest) { beginEditing() }
+            .onChange(of: isEditing) { _, typing in onTypingChanged?(typing) }
             .onDisappear { cancelEditing() }
     }
 

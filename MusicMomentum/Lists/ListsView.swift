@@ -928,56 +928,44 @@ private struct ListMembershipPopover: View {
     }
 }
 
+/// The song's saved speed on Practice's knob, as a draft: nothing is stored,
+/// or played, until Save.
 private struct SpeedPopover: View {
     let song: SavedSong
     let onCommit: (Double) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var percent: Int
+    @State private var speed: Double
+    @State private var isTyping = false
 
     init(song: SavedSong, onCommit: @escaping (Double) -> Void) {
         self.song = song
         self.onCommit = onCommit
-        _percent = State(initialValue: song.percent)
+        _speed = State(initialValue: song.speed)
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text("\(percent)%")
-                .font(.title3.weight(.bold).monospacedDigit())
-
-            Slider(
-                value: Binding(
-                    get: { Double(percent) },
-                    set: { percent = Int($0.rounded()) }
-                ),
-                in: PlaybackController.speedRange.lowerBound * 100...PlaybackController.speedRange.upperBound * 100,
-                step: 1
+        VStack(spacing: 12) {
+            SpeedWheelPicker(
+                speed: $speed,
+                savedSpeed: song.speed,
+                diameter: 200,
+                onTypingChanged: { isTyping = $0 }
             )
-            .frame(width: 170)
-
-            HStack(spacing: 6) {
-                ForEach(SpeedInput.presets, id: \.self) { preset in
-                    Button("\(preset)%") {
-                        percent = preset
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
-            }
 
             HStack {
                 Button("Cancel") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(isTyping ? nil : .cancelAction)
                 Spacer()
                 Button("Save") {
-                    onCommit(Double(percent) / 100)
+                    onCommit(speed)
                     dismiss()
                 }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(isTyping ? nil : .defaultAction)
             }
         }
-        .padding(12)
+        .padding(14)
+        .frame(width: 228)
     }
 }
 
@@ -1003,6 +991,13 @@ private struct SpeedPopover: View {
         ),
         playerExpanded: .constant(false)
     )
+        .modelContainer(container)
+}
+
+#Preview("Speed popover") {
+    let container = try! AppSchema.inMemoryContainer()
+    let song = SavedSong.save(songID: "1", title: "Blackbird", artistName: "The Beatles", artworkData: nil, speed: 0.75, in: container.mainContext)
+    return SpeedPopover(song: song) { _ in }
         .modelContainer(container)
 }
 
