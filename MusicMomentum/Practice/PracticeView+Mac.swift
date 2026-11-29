@@ -20,7 +20,7 @@ extension PracticeView {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 macKnobColumn(layout)
             }
-            macTimeline
+            macTimeline(controlGap: layout.timelineControlGap)
         }
         .padding(.horizontal, layout.sideMargin)
         .padding(.top, 4)
@@ -86,7 +86,7 @@ extension PracticeView {
             // Clear of the bar's chevron, which sits over the knob's column
             // when there is one.
             .padding(.trailing, showsChip ? 40 : 0)
-            macTimeline
+            macTimeline(controlGap: 10)
             HStack(spacing: 16) {
                 macTransport
                 if showsChip {
@@ -259,8 +259,8 @@ extension PracticeView {
 
     // MARK: - Timeline
 
-    private var macTimeline: some View {
-        VStack(spacing: 10) {
+    private func macTimeline(controlGap: CGFloat) -> some View {
+        VStack(spacing: controlGap) {
             HStack(spacing: 10) {
                 macLoopMenu
                 Spacer(minLength: 0)

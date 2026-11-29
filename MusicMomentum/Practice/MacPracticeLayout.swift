@@ -31,4 +31,7 @@ nonisolated struct MacPracticeLayout: Equatable {
     var sectionGap: CGFloat { isWide ? 44 : 32 }
     var heroGap: CGFloat { isWide ? 56 : 28 }
     var columnGap: CGFloat { isWide ? 26 : 20 }
+    /// Between the timeline's controls (Mark, A·B, zoom) and the scrubber;
+    /// Lists' bar keeps its own tighter gap.
+    var timelineControlGap: CGFloat { isWide ? 22 : 16 }
 }
