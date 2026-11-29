@@ -723,6 +723,39 @@ private struct PressKind: UIGestureRecognizerRepresentable {
     .padding()
 }
 
+// The speed chip's popover (200) and the Lists bar's knob (185), on the
+// compact numbered scale, beside a 150pt knob just under it.
+#Preview("Compact numbers") {
+    @Previewable @State var speed = 0.7
+    @Previewable @State var full = 1.0
+    VStack(spacing: 24) {
+        HStack(alignment: .bottom, spacing: 16) {
+            SpeedWheelPicker(speed: $speed, savedSpeed: 0.8, diameter: 200)
+            SpeedWheelPicker(speed: $full, savedSpeed: 0.8, diameter: 200)
+        }
+        HStack(alignment: .bottom, spacing: 16) {
+            SpeedWheelPicker(speed: $speed, savedSpeed: 0.8, diameter: 185)
+            SpeedWheelPicker(speed: $full, savedSpeed: 0.8, diameter: 185)
+            SpeedWheelPicker(speed: $speed, savedSpeed: 0.8, diameter: 150)
+        }
+    }
+    .padding()
+}
+
+#Preview("Compact numbers, on a cover") {
+    @Previewable @State var speed = 0.7
+    HStack(alignment: .bottom, spacing: 16) {
+        SpeedWheelPicker(speed: $speed, savedSpeed: 0.8, diameter: 200)
+        SpeedWheelPicker(speed: $speed, savedSpeed: 0.8, diameter: 185)
+    }
+    .padding()
+    .foregroundStyle(.white)
+    .tint(.white)
+    .environment(\.colorScheme, .dark)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(LinearGradient(colors: [Color(red: 0.2, green: 0.26, blue: 0.3), Color(red: 0.25, green: 0.27, blue: 0.28)], startPoint: .top, endPoint: .bottom))
+}
+
 /// Approximates `ArtworkGround` on a dark cover: light text and tint.
 #Preview("On a cover") {
     @Previewable @State var speed = 0.7

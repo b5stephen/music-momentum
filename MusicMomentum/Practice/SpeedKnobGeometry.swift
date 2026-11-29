@@ -14,6 +14,9 @@ nonisolated struct SpeedKnobGeometry: Equatable {
     enum Detail: Equatable {
         /// Numbers every 10, ticks every 5, knurling, and a caption over the readout.
         case full
+        /// Numbers every 10 and ticks every 5, as full, the numbers a size
+        /// smaller so they fit a ring a popover-sized knob can spare.
+        case compact
         /// Ticks every 10, numbers only at the stops, coarser knurling.
         case medium
         /// Lit ticks alone show the level.
@@ -34,17 +37,19 @@ nonisolated struct SpeedKnobGeometry: Equatable {
 
     init(diameter: CGFloat, labelSize: CGFloat = 11) {
         self.diameter = diameter
-        self.labelSize = labelSize
         // Numbers grown by Dynamic Type would outgrow the full ring, so they
         // keep to the stops instead, and past that they'd clip at the frame's
         // corners, so they go.
         if diameter >= 240, labelSize <= 14 {
             detail = .full
+        } else if diameter >= 180, labelSize <= 14 {
+            detail = .compact
         } else if diameter >= 190, labelSize <= 16 {
             detail = .medium
         } else {
             detail = .small
         }
+        self.labelSize = detail == .compact ? labelSize * 9 / 11 : labelSize
     }
 
     var radius: CGFloat { diameter / 2 }
@@ -55,6 +60,7 @@ nonisolated struct SpeedKnobGeometry: Equatable {
     private var ringWidth: CGFloat {
         switch detail {
         case .full: 20 + 1.8 * labelSize
+        case .compact: 13 + 1.9 * labelSize
         case .medium: 26
         case .small: 15
         }
@@ -72,11 +78,12 @@ nonisolated struct SpeedKnobGeometry: Equatable {
     var readoutSize: CGFloat { max(28, capRadius * (detail == .small ? 0.6 : 0.72)) }
     var showsCaption: Bool { capRadius >= 55 }
 
-    var tickStep: Int { detail == .full ? 5 : 10 }
+    var tickStep: Int { detail == .full || detail == .compact ? 5 : 10 }
 
     func tickLength(major: Bool) -> CGFloat {
         switch detail {
         case .full: major ? 11 : 7
+        case .compact: major ? 7 : 4
         case .medium: 8
         case .small: 6
         }
@@ -84,7 +91,7 @@ nonisolated struct SpeedKnobGeometry: Equatable {
 
     func isLabelled(_ percent: Int) -> Bool {
         switch detail {
-        case .full: percent.isMultiple(of: 10)
+        case .full, .compact: percent.isMultiple(of: 10)
         case .medium: percent == Self.minPercent || percent == Self.maxPercent
         case .small: false
         }
@@ -98,6 +105,7 @@ nonisolated struct SpeedKnobGeometry: Equatable {
     var knurlCount: Int {
         switch detail {
         case .full: 120
+        case .compact: 90
         case .medium: 72
         case .small: 0
         }

@@ -43,7 +43,7 @@ extension PracticeView {
                     SpeedWheelPicker(
                         speed: $controller.playbackRate,
                         savedSpeed: savedSong?.speed,
-                        diameter: 150,
+                        diameter: 185,
                         editRequest: speedEditRequest
                     )
                     VolumeSlider(tint: track.palette?.foreground, hidesWhenFixed: true)
