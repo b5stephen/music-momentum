@@ -69,11 +69,14 @@ struct SpeedChip: View {
     }
 
     private var speedWheel: some View {
-        SpeedWheelPicker(
-            speed: $controller.playbackRate, savedSpeed: savedSpeed, diameter: 200,
-            startsEditing: wheelOpensTyping, editRequest: wheelEditRequest
+        SpeedChipPanel(
+            speed: $controller.playbackRate,
+            savedSpeed: savedSpeed,
+            canSave: controller.selectedSong != nil,
+            opensTyping: wheelOpensTyping,
+            editRequest: wheelEditRequest,
+            save: { _ = controller.saveCurrentSong() }
         )
-            .padding(18)
             .modifier(ArtworkGround(palette: palette, isPlaying: controller.isPlaying))
     }
 
@@ -86,6 +89,53 @@ struct SpeedChip: View {
             wheelOpensTyping = true
             showsWheel = true
         }
+    }
+}
+
+/// The chip's popover: Practice's knob, which changes the speed as it turns,
+/// over Save Speed and Done. Done, the default, says outright that closing
+/// keeps the speed unsaved; a lone save button, however worded, read as
+/// needed for the turn to count. Both always there, so the popover never
+/// changes size.
+private struct SpeedChipPanel: View {
+    @Binding var speed: Double
+    let savedSpeed: Double?
+    let canSave: Bool
+    var opensTyping = false
+    var editRequest = 0
+    let save: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    /// While the readout takes typing, Return and Escape are the field's.
+    @State private var isTyping = false
+
+    private var percent: Int { Int((speed * 100).rounded()) }
+    private var isSaved: Bool {
+        savedSpeed.map { Int(($0 * 100).rounded()) } == percent
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            SpeedWheelPicker(
+                speed: $speed, savedSpeed: savedSpeed, diameter: 200,
+                startsEditing: opensTyping, editRequest: editRequest,
+                onTypingChanged: { isTyping = $0 }
+            )
+            HStack(spacing: 10) {
+                Button("Save Speed") {
+                    save()
+                    dismiss()
+                }
+                .disabled(!canSave || isSaved)
+                .help("Open this song at \(percent)% from now on (\u{2318}S)")
+                .accessibilityLabel(savedSpeed != nil ? "Update saved speed to \(percent)%" : "Save at \(percent)%")
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(isTyping ? nil : .defaultAction)
+                    .help("Close, playing at \(percent)% without saving it")
+            }
+            .controlSize(.large)
+        }
+        .padding(18)
     }
 }
 
@@ -103,5 +153,20 @@ private func chipPreview(rate: Double, saved: Double?) -> some View {
 
 #Preview("Unsaved change", traits: .fixedLayout(width: 160, height: 80)) {
     chipPreview(rate: 1.0, saved: 0.8)
+}
+
+@MainActor
+private func panelPreview(rate: Double, saved: Double?, palette: ArtworkPalette?) -> some View {
+    SpeedChipPanel(speed: .constant(rate), savedSpeed: saved, canSave: true, save: {})
+        .modifier(ArtworkGround(palette: palette, isPlaying: false))
+}
+
+#Preview("Popover, unsaved change") {
+    HStack(alignment: .top, spacing: 24) {
+        panelPreview(rate: 0.65, saved: 0.75, palette: nil)
+        panelPreview(rate: 0.65, saved: 0.75, palette: ArtworkPalette(cover: OKLCH(red: 0.43, green: 0.16, blue: 0.37)))
+        panelPreview(rate: 0.75, saved: 0.75, palette: ArtworkPalette(cover: OKLCH(red: 0.43, green: 0.16, blue: 0.37)))
+    }
+    .padding()
 }
 #endif

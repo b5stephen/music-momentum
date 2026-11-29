@@ -176,6 +176,8 @@ Wide, the cover sits beside the title as it does stacked, the pair centred over 
 - **A title bar over the mini player** (hidden-title-bar style, traffic lights floating on the card): the lights covered the cover's corner, and the card is meant to read as one object. The plain window style has none.
 - **Previous clip stepping from the playhead while a clip loops:** from deep inside the looping clip it went back to that same clip, so the button seemed dead. With a clip loop running, "here" is the loop's clip.
 - **A fully lit Tempo Ring arc** (lower left all the way to lower right): it read as a closed dial. The canvas's three-quarter arc leaves the ring's faint part showing and suggests a speed.
+- **A slider and preset buttons for the speed in the Lists table:** the one place in the app that set speed without the knob. It's the knob now, with Cancel and Save, since the table edits the saved speed as a draft; the numbered scale reaches every preset in one click.
+- **A lone save button under the chip's knob,** shown only while the speed differed from the saved one: "Save at 65%" read as needed for the turn to count, and a "Playing at 65% for now" line over "Save for Next Time" was wordy. Appearing and going, it also made the popover jump in size. It's Save Speed and Done, both always there, with Done the default.
 
 ## Website
 
