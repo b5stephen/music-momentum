@@ -24,6 +24,10 @@ struct PracticeView: View {
     /// Off when the window behind paints the cover's mesh, so the sidebar
     /// shares it.
     var paintsGround = true
+    /// Lists' player bar, expanded: Practice's timeline, transport and knob
+    /// without the screen around them, so Mark, A·B and the lane behave
+    /// exactly as they do here. The bar paints the ground.
+    var isBar = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) var modelContext
     @Environment(\.undoManager) private var undoManager
@@ -135,79 +139,7 @@ struct PracticeView: View {
     var onAccent: Color { track?.palette?.background ?? .onAccent }
 
     var body: some View {
-        // Spacers absorb spare height; the screen only scrolls once they've
-        // given it all back.
-        GeometryReader { proxy in
-            let placement = controlsPlacement(proxy)
-            let controlsClearance = placement.drop
-            let tabBarInset = tabBarInset(proxy)
-            let layout = PracticeLayout(
-                size: CGSize(width: proxy.size.width, height: proxy.size.height - controlsClearance),
-                heights: layoutHeights,
-                tabBarInset: tabBarInset
-            )
-            let creaseSplit = track == nil ? nil : self.creaseSplit(proxy, layout: layout, placement: placement)
-            let arrivalCrease = track == nil ? self.arrivalCrease(proxy) : nil
-            ScrollView {
-                VStack(spacing: 0) {
-                    if let track {
-                        Group {
-                            #if os(macOS)
-                            macLoadedSong(track, size: proxy.size)
-                            #else
-                            if layout.isWide {
-                                loadedSongWide(
-                                    track,
-                                    layout: layout,
-                                    size: proxy.size,
-                                    tabBarInset: tabBarInset
-                                )
-                            } else if let creaseSplit {
-                                loadedSongAroundCrease(
-                                    track,
-                                    layout: creaseSplit.layout,
-                                    crease: creaseSplit.crease,
-                                    size: proxy.size,
-                                    placement: placement
-                                )
-                            } else {
-                                loadedSong(track, layout: layout, width: proxy.size.width, placement: placement)
-                            }
-                            #endif
-                        }
-                        .animation(isDragged(to: proxy.size) ? .snappy : nil, value: layout.isCompact)
-                    } else if let resuming = controller.resuming {
-                        RestoringState(
-                            title: resuming.title,
-                            artistName: resuming.artistName,
-                            diameter: arrivalDiameter(proxy.size),
-                            leadingWidth: arrivalLeadingWidth(proxy.size),
-                            crease: arrivalCrease
-                        )
-                    } else if controller.canUseMusic {
-                        noSong(size: proxy.size, crease: arrivalCrease)
-                    } else {
-                        noAccess(size: proxy.size, crease: arrivalCrease)
-                    }
-
-                    messages
-                }
-                .padding(.top, arrivalCrease != nil || creaseSplit != nil || usesMacLayout ? 0 : track == nil ? 16 : layout.isWide ? PracticeLayout.wideTopPadding : layout.topMargin + controlsClearance)
-                .padding(.bottom, arrivalCrease != nil || creaseSplit != nil || usesMacLayout ? 0 : PracticeLayout.bottomMargin)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            #if os(iOS)
-            // 12pt above the tab bar, over the volume row and the pills.
-            .overlay(alignment: .bottom) {
-                if !layout.isWide { markToast.padding(.bottom, 12) }
-            }
-            #endif
-            .onChange(of: proxy.size, initial: true) { _, size in
-                laidOutSize = size
-            }
-        }
-        .modifier(ArtworkGround(palette: groundPalette, isPlaying: controller.isPlaying, paintsBackdrop: paintsGround))
+        surface
         .sheet(item: $picking) { picking in
             Group {
                 switch picking {
@@ -308,6 +240,96 @@ struct PracticeView: View {
             )
         )
         #endif
+    }
+
+    /// The screen as a whole: everything but the bar's layout.
+    @ViewBuilder
+    private var surface: some View {
+        #if os(macOS)
+        if isBar, let track {
+            macBar(track)
+        } else {
+            screen
+        }
+        #else
+        screen
+        #endif
+    }
+
+    private var screen: some View {
+        // Spacers absorb spare height; the screen only scrolls once they've
+        // given it all back.
+        GeometryReader { proxy in
+            let placement = controlsPlacement(proxy)
+            let controlsClearance = placement.drop
+            let tabBarInset = tabBarInset(proxy)
+            let layout = PracticeLayout(
+                size: CGSize(width: proxy.size.width, height: proxy.size.height - controlsClearance),
+                heights: layoutHeights,
+                tabBarInset: tabBarInset
+            )
+            let creaseSplit = track == nil ? nil : self.creaseSplit(proxy, layout: layout, placement: placement)
+            let arrivalCrease = track == nil ? self.arrivalCrease(proxy) : nil
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let track {
+                        Group {
+                            #if os(macOS)
+                            macLoadedSong(track, size: proxy.size)
+                            #else
+                            if layout.isWide {
+                                loadedSongWide(
+                                    track,
+                                    layout: layout,
+                                    size: proxy.size,
+                                    tabBarInset: tabBarInset
+                                )
+                            } else if let creaseSplit {
+                                loadedSongAroundCrease(
+                                    track,
+                                    layout: creaseSplit.layout,
+                                    crease: creaseSplit.crease,
+                                    size: proxy.size,
+                                    placement: placement
+                                )
+                            } else {
+                                loadedSong(track, layout: layout, width: proxy.size.width, placement: placement)
+                            }
+                            #endif
+                        }
+                        .animation(isDragged(to: proxy.size) ? .snappy : nil, value: layout.isCompact)
+                    } else if let resuming = controller.resuming {
+                        RestoringState(
+                            title: resuming.title,
+                            artistName: resuming.artistName,
+                            diameter: arrivalDiameter(proxy.size),
+                            leadingWidth: arrivalLeadingWidth(proxy.size),
+                            crease: arrivalCrease
+                        )
+                    } else if controller.canUseMusic {
+                        noSong(size: proxy.size, crease: arrivalCrease)
+                    } else {
+                        noAccess(size: proxy.size, crease: arrivalCrease)
+                    }
+
+                    messages
+                }
+                .padding(.top, arrivalCrease != nil || creaseSplit != nil || usesMacLayout ? 0 : track == nil ? 16 : layout.isWide ? PracticeLayout.wideTopPadding : layout.topMargin + controlsClearance)
+                .padding(.bottom, arrivalCrease != nil || creaseSplit != nil || usesMacLayout ? 0 : PracticeLayout.bottomMargin)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            #if os(iOS)
+            // 12pt above the tab bar, over the volume row and the pills.
+            .overlay(alignment: .bottom) {
+                if !layout.isWide { markToast.padding(.bottom, 12) }
+            }
+            #endif
+            .onChange(of: proxy.size, initial: true) { _, size in
+                laidOutSize = size
+            }
+        }
+        .modifier(ArtworkGround(palette: groundPalette, isPlaying: controller.isPlaying, paintsBackdrop: paintsGround))
     }
 
     // MARK: - Practising
@@ -1481,7 +1503,9 @@ struct PracticeView: View {
             }
         )
         #if os(macOS)
-        return withMacMarkerKeys(withMacZoom(actions))
+        var macActions = withMacMarkerKeys(withMacZoom(actions))
+        macActions.leavesKeysToList = isBar
+        return macActions
         #else
         return actions
         #endif

@@ -111,7 +111,7 @@ struct MarkerLane: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                     .contentShape(.rect)
-                    .gesture(markDrag(width: width), isEnabled: actions.canEdit)
+                    .gesture(markDrag(width: width))
                 if markers.isEmpty {
                     emptyHint
                         .opacity(shownGhost == nil ? 1 : 0)
@@ -125,7 +125,7 @@ struct MarkerLane: View {
                     }
                     ForEach(layout.clips) { clip in
                         // A growing A·B loop's end is the playhead, not an edge to drag.
-                        if actions.canEdit, let marker = marker(clip.id), marker.scratch != .growing {
+                        if let marker = marker(clip.id), marker.scratch != .growing {
                             trimZones(clip, marker, top: layout.top(ofRow: clip.row), width: width)
                         }
                     }
@@ -177,9 +177,7 @@ struct MarkerLane: View {
 
     /// The same height as one row, so loading a song never moves Practice.
     private var emptyHint: some View {
-        Text(actions.canEdit
-            ? "No markers yet \u{00B7} press \(Text("M").fontWeight(.semibold)) to add a marker, or drag here to make a loop"
-            : "No markers yet \u{00B7} add them in Practice")
+        Text("No markers yet \u{00B7} press \(Text("M").fontWeight(.semibold)) to add a marker, or drag here to make a loop")
             .font(.system(size: 12))
             .foregroundStyle(.primary.opacity(0.55))
             .lineLimit(1)
@@ -526,7 +524,7 @@ struct MarkerLane: View {
         case .growing: "A again sets B here"
         case .looping: "drag an edge to trim \u{00B7} double-click to edit"
         case .ghost: isLoopOn ? "click to loop \u{00B7} \u{2318}S to save" : "click to jump \u{00B7} \u{2318}S to save"
-        case nil: (marker.isClip && isLoopOn ? "click to loop" : "click to jump") + (actions.canEdit ? " \u{00B7} double-click to edit" : "")
+        case nil: (marker.isClip && isLoopOn ? "click to loop" : "click to jump") + " \u{00B7} double-click to edit"
         }
         return floatingBubble(
             MarkerBubble(
@@ -623,10 +621,8 @@ struct MarkerLane: View {
 
     @ViewBuilder
     private func savedMenu(for marker: PlaybackScrubber.Marker) -> some View {
-        if actions.canEdit {
-            Button("Start A\u{00B7}B Here") { actions.startAB(marker) }
-            Divider()
-        }
+        Button("Start A\u{00B7}B Here") { actions.startAB(marker) }
+        Divider()
         if marker.isClip {
             Button("Loop Just This") { actions.clip(marker, false) }
                 .disabled(!isLoopOn)
@@ -634,14 +630,12 @@ struct MarkerLane: View {
                 .disabled(!isLoopOn)
         }
         Button("Jump to Start") { actions.jump(marker) }
-        if actions.canEdit {
-            if marker.isClip { Divider() }
-            Button("Rename") { renaming.wrappedValue = marker.id }
-            Button("Edit Times\u{2026}") { actions.editTimes(marker) }
-            Divider()
-            Button("Delete", role: .destructive) { actions.delete(marker) }
-                .keyboardShortcut(.delete, modifiers: [])
-        }
+        if marker.isClip { Divider() }
+        Button("Rename") { renaming.wrappedValue = marker.id }
+        Button("Edit Times\u{2026}") { actions.editTimes(marker) }
+        Divider()
+        Button("Delete", role: .destructive) { actions.delete(marker) }
+            .keyboardShortcut(.delete, modifiers: [])
     }
 }
 

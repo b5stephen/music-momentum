@@ -9,9 +9,9 @@ import SwiftData
 import SwiftUI
 
 /// Lists' player, rising from the foot of the table in the cover's colours.
-/// Collapsed it's the mini player laid out flat; expanded it adds the lane,
-/// which plays the song's loops and markers but doesn't make them (Practice
-/// does). Its controls are on the right, so the timeline gets the width.
+/// Collapsed it's the mini player laid out flat; expanded it's Practice in
+/// the bar's layout (`PracticeView.isBar`), so Mark, A·B and the lane work
+/// as they do there.
 struct PlayerBar: View {
     @Bindable var controller: PlaybackController
     /// Stands in for a loaded song; see `SampleSong`.
@@ -24,13 +24,12 @@ struct PlayerBar: View {
     @Environment(CoverPalette.self) private var cover: CoverPalette?
     @Environment(\.onAccent) private var onAccent
     @Query private var savedSongs: [SavedSong]
-    @State private var viewport = TimelineViewport()
     @State private var speedEditRequest = 0
 
     static let collapsedHeight: CGFloat = 92
     static let expandedHeight: CGFloat = 330
-    /// Below this the expanded layout's right column no longer fits.
-    private static let minExpandedHeight: CGFloat = 220
+    /// Below this the expanded layout's lane and transport no longer fit.
+    private static let minExpandedHeight: CGFloat = 300
 
     private var track: PracticeView.Track? {
         guard let song = controller.selectedSong else { return sampleTrack }
@@ -75,9 +74,15 @@ struct PlayerBar: View {
         let clips = savedSong?.sortedClips ?? []
         return Group {
             if isExpanded {
-                expanded(track, clips: clips)
+                expanded
             } else {
                 collapsed(track, clips: clips)
+                    .focusedSceneValue(\.practiceActions, controller.surfaceActions(
+                        savedSong: savedSong,
+                        hasTrack: true,
+                        leavesKeysToList: true,
+                        editSpeed: { speedEditRequest += 1 }
+                    ))
             }
         }
         .frame(maxWidth: .infinity)
@@ -87,17 +92,6 @@ struct PlayerBar: View {
         .clipped()
         .overlay(alignment: .top) { topEdge }
         .shadow(color: .black.opacity(0.3), radius: 18, y: -4)
-        .focusedSceneValue(\.practiceActions, controller.surfaceActions(
-            savedSong: savedSong,
-            hasTrack: true,
-            leavesKeysToList: true,
-            editSpeed: { speedEditRequest += 1 }
-        ))
-        .onChange(of: track.id) { viewport.fit() }
-        .onChange(of: controller.playbackTime) { old, new in
-            guard let duration = controller.duration else { return }
-            viewport.follow(playhead: new, previous: old, duration: duration)
-        }
     }
 
     private func toggle() {
@@ -149,13 +143,13 @@ struct PlayerBar: View {
                     Rectangle().fill(.primary.opacity(0.2)).frame(width: 1, height: 26)
                 }
                 if showsSkips {
-                    iconButton("gobackward.10", label: "Back 10 seconds", help: "Back 10 seconds (\u{2190})", size: 16, side: 30) { controller.skip(by: -10) }
+                    skipButton("gobackward.10", label: "Back 10 seconds", help: "Back 10 seconds (\u{2190})") { controller.skip(by: -10) }
                 }
                 playButton(side: 42)
                 if showsSkips {
-                    iconButton("goforward.10", label: "Forward 10 seconds", help: "Forward 10 seconds (\u{2192})", size: 16, side: 30) { controller.skip(by: 10) }
+                    skipButton("goforward.10", label: "Forward 10 seconds", help: "Forward 10 seconds (\u{2192})") { controller.skip(by: 10) }
                 }
-                loopButton(glass: false)
+                loopButton
                 chevron(up: true)
             }
             .fixedSize()
@@ -164,90 +158,17 @@ struct PlayerBar: View {
 
     // MARK: - Expanded
 
-    private func expanded(_ track: PracticeView.Track, clips: [SongMarker]) -> some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 14) {
-                    CoverArt(artwork: track.artwork, songID: track.id, side: 52, radius: 7)
-                        .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-                    titleBlock(track, size: 20)
-                }
-                loopMenu(clips, size: 13)
-                Spacer(minLength: 0)
-                PlaybackScrubber(
-                    position: controller.playbackTime,
-                    duration: controller.duration,
-                    markers: laneMarkers,
-                    pointNameDuration: 3 * controller.playbackRate,
-                    onScrub: { _ in controller.isScrubbing = true },
-                    isLoopOn: controller.isLoopOn,
-                    laneActions: laneActions,
-                    viewport: $viewport,
-                    onCommit: { controller.endScrub(at: $0) }
-                )
+    /// Practice supplies the menus' actions here, with marking and A·B.
+    private var expanded: some View {
+        PracticeView(controller: controller, previewTrack: sampleTrack, isBar: true)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 18)
+            .frame(height: expandedHeight)
+            .overlay(alignment: .topTrailing) {
+                chevron(up: false)
+                    .padding(.top, 14)
+                    .padding(.trailing, 18)
             }
-            .frame(maxWidth: .infinity)
-
-            Rectangle().fill(.primary.opacity(0.14)).frame(width: 1)
-
-            VStack(spacing: 12) {
-                HStack {
-                    Spacer()
-                    chevron(up: false)
-                }
-                HStack(spacing: 18) {
-                    SpeedWheelPicker(
-                        speed: $controller.playbackRate,
-                        savedSpeed: savedSong?.speed,
-                        diameter: min(150, max(96, expandedHeight - 180)),
-                        editRequest: speedEditRequest
-                    )
-                    VStack(spacing: 14) {
-                        HStack(spacing: 8) {
-                            iconButton("gobackward.10", label: "Back 10 seconds", help: "Back 10 seconds (\u{2190})") { controller.skip(by: -10) }
-                            playButton(side: 50)
-                            iconButton("goforward.10", label: "Forward 10 seconds", help: "Forward 10 seconds (\u{2192})") { controller.skip(by: 10) }
-                        }
-                        HStack(spacing: 10) {
-                            iconButton("backward.end.alt", label: "Restart", help: "Restart (\u{2318}\u{2190})", glass: true) { controller.restart() }
-                            loopButton(glass: true)
-                        }
-                    }
-                }
-                VolumeSlider(tint: track.palette?.foreground, hidesWhenFixed: true)
-                    .frame(width: 230)
-                    .help("System volume")
-            }
-            .frame(width: 330)
-        }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 18)
-        .frame(height: expandedHeight)
-    }
-
-    private var laneMarkers: [PlaybackScrubber.Marker] {
-        (savedSong?.sortedMarkers ?? []).map {
-            .init(
-                id: $0.persistentModelID,
-                name: $0.name,
-                start: $0.startTime,
-                end: $0.endTime,
-                isLooping: controller.isLooping($0)
-            )
-        }
-    }
-
-    private var laneActions: MarkerLaneActions {
-        MarkerLaneActions(
-            canEdit: false,
-            clip: { if let marker = marker(for: $0.id) { controller.choose(marker, chaining: $1) } },
-            point: { if let marker = marker(for: $0.id) { controller.choose(marker) } },
-            jump: { if let marker = marker(for: $0.id) { controller.jump(to: marker) } }
-        )
-    }
-
-    private func marker(for id: AnyHashable) -> SongMarker? {
-        savedSong?.markers?.first { $0.persistentModelID == id as? PersistentIdentifier }
     }
 
     // MARK: - Parts
@@ -300,9 +221,8 @@ struct PlayerBar: View {
         .accessibilityLabel(controller.isPlaying ? "Pause" : "Play")
     }
 
-    /// iPhone's round glyph, filled coral when on. Glass while off only
-    /// beside the expanded layout's glass Restart.
-    private func loopButton(glass: Bool) -> some View {
+    /// iPhone's round glyph, filled coral when on.
+    private var loopButton: some View {
         Button {
             controller.toggleLoop()
         } label: {
@@ -313,7 +233,6 @@ struct PlayerBar: View {
                 .background {
                     if controller.isLoopOn { Circle().fill(.tint) }
                 }
-                .modifier(OptionalGlass(isOn: glass && !controller.isLoopOn))
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -322,16 +241,13 @@ struct PlayerBar: View {
         .accessibilityAddTraits(controller.isLoopOn ? .isSelected : [])
     }
 
-    private func iconButton(
-        _ systemImage: String, label: String, help: String, glass: Bool = false,
-        size: CGFloat? = nil, side: CGFloat? = nil,
-        action: @escaping () -> Void
+    private func skipButton(
+        _ systemImage: String, label: String, help: String, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: size ?? (glass ? 13 : 20), weight: glass ? .semibold : .regular))
-                .frame(width: side ?? (glass ? 30 : 36), height: side ?? (glass ? 30 : 36))
-                .modifier(OptionalGlass(isOn: glass))
+                .font(.system(size: 16))
+                .frame(width: 30, height: 30)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -350,14 +266,6 @@ struct PlayerBar: View {
         .buttonStyle(.plain)
         .help(up ? "Expand the player" : "Collapse the player")
         .accessibilityLabel(up ? "Expand player" : "Collapse player")
-    }
-}
-
-private struct OptionalGlass: ViewModifier {
-    let isOn: Bool
-
-    func body(content: Content) -> some View {
-        if isOn { content.modifier(ButtonGlass()) } else { content }
     }
 }
 
@@ -417,7 +325,11 @@ private func barPreview(expanded: Bool, maxHeight: CGFloat = .infinity, palette:
     barPreview(expanded: true)
 }
 
-#Preview("Expanded, short window", traits: .fixedLayout(width: 1100, height: 280)) {
+#Preview("Expanded, narrow", traits: .fixedLayout(width: 560, height: 380)) {
+    barPreview(expanded: true)
+}
+
+#Preview("Expanded, short window", traits: .fixedLayout(width: 1100, height: 360)) {
     barPreview(expanded: true, maxHeight: 230)
 }
 

@@ -29,6 +29,72 @@ extension PracticeView {
         .frame(maxWidth: .infinity)
     }
 
+    // MARK: - Lists' bar
+
+    /// Lists' player bar, expanded: the song and its Save over Practice's
+    /// timeline, the transport under it and the knob beside them. A narrow
+    /// window trades the knob for the speed chip.
+    func macBar(_ track: Track) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) {
+                macBarColumn(track, showsChip: false)
+                    .frame(minWidth: 400, idealWidth: 400, maxWidth: .infinity)
+                Rectangle()
+                    .fill(.primary.opacity(0.14))
+                    .frame(width: 1)
+                VStack(spacing: 12) {
+                    SpeedWheelPicker(
+                        speed: $controller.playbackRate,
+                        savedSpeed: savedSong?.speed,
+                        diameter: 150,
+                        editRequest: speedEditRequest
+                    )
+                    VolumeSlider(tint: track.palette?.foreground, hidesWhenFixed: true)
+                        .frame(width: 200)
+                        .help("System volume")
+                }
+                .frame(width: 220)
+                .frame(maxHeight: .infinity)
+            }
+            macBarColumn(track, showsChip: true)
+        }
+    }
+
+    private func macBarColumn(_ track: Track, showsChip: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                cover(track, side: 44, radius: 7)
+                    .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.title)
+                        .font(.system(size: 17, weight: .bold))
+                        .lineLimit(1)
+                        .help(track.title)
+                    Text(track.artistName)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 12)
+                if showsSavePrompt { macSaveButton }
+            }
+            .animation(.snappy(duration: 0.2), value: showsSavePrompt)
+            // Clear of the bar's chevron, which sits over the knob's column
+            // when there is one.
+            .padding(.trailing, showsChip ? 40 : 0)
+            macTimeline
+            Spacer(minLength: 0)
+            HStack(spacing: 16) {
+                macTransport
+                if showsChip {
+                    SpeedChip(controller: controller, savedSpeed: savedSong?.speed, palette: track.palette, editRequest: speedEditRequest)
+                        .fixedSize()
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
     // MARK: - Song
 
     private func macSongColumn(_ track: Track, layout: MacPracticeLayout) -> some View {
