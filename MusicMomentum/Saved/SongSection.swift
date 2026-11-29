@@ -54,21 +54,25 @@ struct SongSection: Identifiable {
         return calendar.date(byAdding: .day, value: -30, to: today) ?? today
     }
 
-    /// The name Music sorts a title or artist by: a leading "The", "A" or
-    /// "An" is skipped, so The Beatles file under B. A name that's only the
-    /// article keeps it.
+    /// The name Music sorts a title or artist by, since MusicKit doesn't
+    /// expose the library's own sort name: leading punctuation is skipped, so
+    /// "(Sittin' On) The Dock of the Bay" files under S as it does in Music,
+    /// and then a leading "The", "A" or "An", so The Beatles file under B. A
+    /// name that's only punctuation, or only the article, keeps it.
     nonisolated static func sortingName(_ name: String) -> Substring {
+        let unpunctuated = name.drop { $0.isPunctuation || $0.isWhitespace }
+        let base = unpunctuated.isEmpty ? Substring(name) : unpunctuated
         for article in ["The ", "A ", "An "] {
-            guard name.count > article.count,
-                  name.prefix(article.count).caseInsensitiveCompare(article) == .orderedSame
+            guard base.count > article.count,
+                  base.prefix(article.count).caseInsensitiveCompare(article) == .orderedSame
             else { continue }
-            return name.dropFirst(article.count).drop(while: \.isWhitespace)
+            return base.dropFirst(article.count).drop(while: \.isWhitespace)
         }
-        return Substring(name)
+        return base
     }
 
-    /// The title's first letter, folded so "É" files under "E"; anything
-    /// that isn't a letter goes under "#", as Music's index does.
+    /// The first letter of a `sortingName`, folded so "É" files under "E";
+    /// a digit or symbol goes under "#".
     nonisolated static func indexLetter<S: StringProtocol>(for title: S) -> String {
         guard let first = title.first, first.isLetter else { return "#" }
         return String(first)

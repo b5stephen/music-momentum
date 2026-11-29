@@ -79,7 +79,6 @@ struct SongOrderTests {
         #expect(SongSection.indexLetter(for: "blackbird") == "B")
         #expect(SongSection.indexLetter(for: "Écoute") == "E")
         #expect(SongSection.indexLetter(for: "99 Problems") == "#")
-        #expect(SongSection.indexLetter(for: "(Sittin' On) The Dock") == "#")
         #expect(SongSection.indexLetter(for: "") == "#")
     }
 
@@ -103,6 +102,27 @@ struct SongOrderTests {
         #expect(sections.map(\.title) == ["B", "D", "S", "T"])
         #expect(sections.flatMap(\.songs).map(\.title)
             == ["Blackbird", "A Day in the Life", "The Sound of Silence", "Theme from Shaft"])
+    }
+
+    @Test("Title order sorts and files past leading punctuation, as Music does")
+    func titlePunctuation() {
+        let songs = ["(Sittin' On) The Dock of the Bay", "Satisfaction", "\"Heroes\"", "99 Problems"].map { song($0) }
+
+        let sections = SongOrder.title.sections(songs, now: now, calendar: calendar)
+
+        #expect(sections.map(\.title) == ["#", "H", "S"])
+        #expect(sections.flatMap(\.songs).map(\.title)
+            == ["99 Problems", "\"Heroes\"", "Satisfaction", "(Sittin' On) The Dock of the Bay"])
+    }
+
+    @Test("Sorting names skip leading punctuation, then the article")
+    func punctuationSortingNames() {
+        #expect(SongSection.sortingName("(Sittin' On) The Dock") == "Sittin' On) The Dock")
+        #expect(SongSection.sortingName("¿Quién Será?") == "Quién Será?")
+        #expect(SongSection.sortingName("'The Ballad'") == "Ballad'")
+        #expect(SongSection.sortingName("!!!") == "!!!")
+        #expect(SongSection.sortingName("#1 Crush") == "1 Crush")
+        #expect(SongSection.sortingName("$ellout") == "$ellout")
     }
 
     @Test("Artist order files songs under the artist's first letter, with an index")
