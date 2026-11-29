@@ -121,7 +121,6 @@ struct PlayerBar: View {
             collapsedRow(track, clips: clips, showsCover: false, showsSkips: false, compact: true)
         }
         .padding(.horizontal, 18)
-        .padding(.top, 8)
         .frame(height: Self.collapsedHeight)
     }
 
@@ -222,8 +221,7 @@ struct PlayerBar: View {
             .frame(width: 330)
         }
         .padding(.horizontal, 22)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
+        .padding(.vertical, 18)
         .frame(height: expandedHeight)
     }
 
