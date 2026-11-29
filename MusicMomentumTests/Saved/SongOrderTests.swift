@@ -61,6 +61,14 @@ struct SongOrderTests {
         #expect(SongSection.dateHeading(for: lastYear, now: now, calendar: calendar).id == "year-2025")
     }
 
+    @Test("The recent cutoff is where Previous 30 Days ends")
+    func recentCutoffMatchesLastBucket() {
+        let cutoff = SongSection.recentCutoff(now: now, calendar: calendar)
+        #expect(cutoff == calendar.date(from: DateComponents(year: 2026, month: 10, day: 26))!)
+        #expect(SongSection.dateHeading(for: cutoff, now: now, calendar: calendar).id == "month")
+        #expect(SongSection.dateHeading(for: cutoff.addingTimeInterval(-1), now: now, calendar: calendar).id == "month-10")
+    }
+
     @Test("A date ahead of the clock counts as today")
     func futureIsToday() {
         #expect(headingID(daysAgo: -2) == "today")

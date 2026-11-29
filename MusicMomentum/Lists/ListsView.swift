@@ -43,6 +43,12 @@ struct ListsView: View {
         let practicedAt: Date
     }
 
+    private struct RowSection: Identifiable {
+        let id: String
+        let title: String?
+        var rows: [TableSong]
+    }
+
     /// Held in state rather than built in a binding's getter: a fresh `id` on
     /// every redraw made the sheet re-present and drop its unsaved ticks.
     private struct SongSelectionBatch: Identifiable {
@@ -79,7 +85,7 @@ struct ListsView: View {
         }
     }
 
-    @State private var sidebarItem: SidebarItem? = .all
+    @State private var sidebarItem: SidebarItem?
     @State private var extraFilterIDs = Set<String>()
     @State private var matchMode: ListFilter.MatchMode = .all
     @State private var searchTerm = ""
@@ -99,7 +105,23 @@ struct ListsView: View {
     /// Enough of the table to keep choosing songs with the bar expanded:
     /// the headers, about five rows and the selection bar.
     private static let tableRoom: CGFloat = 300
-    @State private var sortOrder = [TableSort(field: .title)]
+    init(
+        controller: PlaybackController,
+        sampleTrack: PracticeView.Track? = nil,
+        playerExpanded: Binding<Bool>,
+        opensRecentlyPracticed: Bool = false
+    ) {
+        self.controller = controller
+        self.sampleTrack = sampleTrack
+        _playerExpanded = playerExpanded
+        _sidebarItem = State(initialValue: opensRecentlyPracticed ? .practiced : .all)
+    }
+
+    @State private var librarySort = [TableSort(field: .title)]
+    /// Recently Practiced keeps its own sort, reset to newest first on every
+    /// visit, so a column clicked there doesn't carry over to the others.
+    @State private var practicedSort = Self.newestFirst
+    private static let newestFirst = [TableSort(field: .practiced, order: .reverse)]
     @State private var listPrompt: ListPrompt?
     @State private var showingSongPicker = false
     @State private var assigning: SongSelectionBatch?
@@ -123,7 +145,37 @@ struct ListsView: View {
     }
 
     private var practicedCount: Int {
-        allSongs.filter { $0.practicedAt != nil }.count
+        recentlyPracticed.count
+    }
+
+    private var recentlyPracticed: [SavedSong] {
+        let cutoff = SongSection.recentCutoff(now: .now, calendar: .current)
+        return allSongs.filter { ($0.practicedAt ?? .distantPast) >= cutoff }
+    }
+
+    private var tableSort: Binding<[TableSort]> {
+        sidebarItem == .practiced ? $practicedSort : $librarySort
+    }
+
+    /// Date headings only make sense while the rows run in date order.
+    private var groupsByDate: Bool {
+        sidebarItem == .practiced && practicedSort.first?.field == .practiced
+    }
+
+    private var rowSections: [RowSection] {
+        let rows = sortedRows
+        guard groupsByDate else { return [RowSection(id: "all", title: nil, rows: rows)] }
+        let now = Date.now
+        var sections: [RowSection] = []
+        for row in rows {
+            let heading = SongSection.dateHeading(for: row.practicedAt, now: now, calendar: .current)
+            if sections.last?.id == heading.id {
+                sections[sections.count - 1].rows.append(row)
+            } else {
+                sections.append(RowSection(id: heading.id, title: heading.title, rows: [row]))
+            }
+        }
+        return sections
     }
 
     private var displayedSongs: [SavedSong] {
@@ -136,7 +188,7 @@ struct ListsView: View {
         case .unfiled:
             base = allSongs.filter(\.isUnfiled)
         case .practiced:
-            base = allSongs.filter { $0.practicedAt != nil }
+            base = recentlyPracticed
         case let .list(id):
             var ids: Set<String> = [id]
             ids.formUnion(extraFilterIDs)
@@ -164,7 +216,7 @@ struct ListsView: View {
                 practicedAt: song.practicedAt ?? .distantPast
             )
         }
-        .sorted(using: sortOrder)
+        .sorted(using: tableSort.wrappedValue)
     }
 
     private var selectedSongs: [SavedSong] {
@@ -202,8 +254,9 @@ struct ListsView: View {
                     sidebarItem = .all
                 }
             }
-            .onChange(of: sidebarItem) { _, _ in
+            .onChange(of: sidebarItem) { _, item in
                 selection.removeAll()
+                if item == .practiced { practicedSort = Self.newestFirst }
             }
     }
 
@@ -351,7 +404,7 @@ struct ListsView: View {
                 emptyFilterState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Table(selection: $selection, sortOrder: $sortOrder) {
+                Table(selection: $selection, sortOrder: tableSort) {
                     TableColumn("Song", sortUsing: TableSort(field: .title)) { item in
                         songCell(item.song)
                             .songHover(item.id, $hoveredRow)
@@ -380,9 +433,20 @@ struct ListsView: View {
                     }
                     .width(min: 105, ideal: 130)
                 } rows: {
-                    ForEach(sortedRows) { item in
-                        TableRow(item)
-                            .draggable(dragPayload(for: item))
+                    ForEach(rowSections) { section in
+                        if let title = section.title {
+                            Section(title) {
+                                ForEach(section.rows) { item in
+                                    TableRow(item)
+                                        .draggable(dragPayload(for: item))
+                                }
+                            }
+                        } else {
+                            ForEach(section.rows) { item in
+                                TableRow(item)
+                                    .draggable(dragPayload(for: item))
+                            }
+                        }
                     }
                 }
                 // The table's own primary action, so a double-click anywhere
@@ -945,6 +1009,23 @@ private struct SpeedPopover: View {
         ),
         playerExpanded: .constant(false)
     )
+        .modelContainer(container)
+}
+
+#Preview("Recently Practiced", traits: .fixedLayout(width: 980, height: 640)) {
+    let container = try! AppSchema.inMemoryContainer()
+    let context = container.mainContext
+    let played: [(String, String, Double)] = [
+        ("Blackbird", "The Beatles", 0.1), ("Little Wing", "Jimi Hendrix", 0.3),
+        ("Autumn Leaves", "Miles Davis", 1.2), ("Imagine", "John Lennon", 4),
+        ("Everybody Hurts", "R.E.M.", 12), ("Wonderwall", "Oasis", 45),
+    ]
+    for (index, (title, artist, daysAgo)) in played.enumerated() {
+        let song = SavedSong.save(songID: "\(index)", title: title, artistName: artist, artworkData: nil, speed: 0.7, in: context)
+        song.practicedAt = .now.addingTimeInterval(-daysAgo * 86_400)
+    }
+
+    return ListsView(controller: PlaybackController(), playerExpanded: .constant(false), opensRecentlyPracticed: true)
         .modelContainer(container)
 }
 

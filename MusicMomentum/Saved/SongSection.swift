@@ -34,7 +34,7 @@ struct SongSection: Identifiable {
         func daysAgo(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: today) ?? today }
         if date >= daysAgo(1) { return .init(id: "yesterday", title: "Yesterday") }
         if date >= daysAgo(7) { return .init(id: "week", title: "Previous 7 Days") }
-        if date >= daysAgo(30) { return .init(id: "month", title: "Previous 30 Days") }
+        if date >= recentCutoff(now: now, calendar: calendar) { return .init(id: "month", title: "Previous 30 Days") }
 
         let year = calendar.component(.year, from: date)
         if year == calendar.component(.year, from: now) {
@@ -45,6 +45,13 @@ struct SongSection: Identifiable {
             return .init(id: "month-\(month)", title: date.formatted(style))
         }
         return .init(id: "year-\(year)", title: String(year))
+    }
+
+    /// Where "Previous 30 Days" ends, which is also how far back the Mac's
+    /// Recently Practiced reaches, so its last heading is never cut short.
+    nonisolated static func recentCutoff(now: Date, calendar: Calendar) -> Date {
+        let today = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: .day, value: -30, to: today) ?? today
     }
 
     /// The name Music sorts a title or artist by: a leading "The", "A" or
