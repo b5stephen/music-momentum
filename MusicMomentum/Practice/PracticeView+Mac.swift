@@ -39,9 +39,6 @@ extension PracticeView {
             HStack(spacing: 24) {
                 macBarColumn(track, showsChip: false)
                     .frame(minWidth: 400, idealWidth: 400, maxWidth: .infinity)
-                Rectangle()
-                    .fill(.primary.opacity(0.14))
-                    .frame(width: 1)
                 VStack(spacing: 12) {
                     SpeedWheelPicker(
                         speed: $controller.playbackRate,
@@ -54,7 +51,14 @@ extension PracticeView {
                         .help("System volume")
                 }
                 .frame(width: 220)
-                .frame(maxHeight: .infinity)
+            }
+            // An overlay, since the bar measures this at its ideal height,
+            // where a rule in the stack would shrink to a stub.
+            .overlay(alignment: .trailing) {
+                Rectangle()
+                    .fill(.primary.opacity(0.14))
+                    .frame(width: 1)
+                    .padding(.trailing, 220 + 12)
             }
             macBarColumn(track, showsChip: true)
         }
@@ -83,7 +87,6 @@ extension PracticeView {
             // when there is one.
             .padding(.trailing, showsChip ? 40 : 0)
             macTimeline
-            Spacer(minLength: 0)
             HStack(spacing: 16) {
                 macTransport
                 if showsChip {
@@ -269,7 +272,9 @@ extension PracticeView {
                     .transition(.opacity)
                 }
                 macABButton
+                    .fixedSize()
                 macMarkButton
+                    .fixedSize()
             }
             .frame(minHeight: Self.macControlHeight)
             .animation(.easeOut(duration: 0.2), value: isZoomOffered)
@@ -446,7 +451,9 @@ extension PracticeView {
         LoopScopeMenu(controller: controller, markers: savedSong?.sortedMarkers ?? [], chevronSize: 9) {
             macLoopLabel
         }
-        .fixedSize()
+        // In the bar's narrow window the caption truncates, so A·B and Mark
+        // keep their size beside it.
+        .fixedSize(horizontal: !isBar, vertical: false)
         .accessibilityValue(loopDescription)
     }
 

@@ -17,19 +17,17 @@ struct PlayerBar: View {
     /// Stands in for a loaded song; see `SampleSong`.
     var sampleTrack: PracticeView.Track?
     @Binding var isExpanded: Bool
-    /// The tallest the bar may grow, so a short window keeps some of the
-    /// table above it.
-    var maxHeight: CGFloat = .infinity
 
     @Environment(CoverPalette.self) private var cover: CoverPalette?
     @Environment(\.onAccent) private var onAccent
     @Query private var savedSongs: [SavedSong]
     @State private var speedEditRequest = 0
+    /// Measured: the lane grows a row for each band of overlapping loops,
+    /// more of them in a narrow window, and a fixed height cut the
+    /// transport off.
+    @State private var expandedHeight: CGFloat = 300
 
     static let collapsedHeight: CGFloat = 92
-    static let expandedHeight: CGFloat = 330
-    /// Below this the expanded layout's lane and transport no longer fit.
-    private static let minExpandedHeight: CGFloat = 300
 
     private var track: PracticeView.Track? {
         guard let song = controller.selectedSong else { return sampleTrack }
@@ -47,10 +45,6 @@ struct PlayerBar: View {
     private var savedSong: SavedSong? {
         guard let track else { return nil }
         return savedSongs.first { $0.matches(songID: track.id, catalogID: track.catalogID) }
-    }
-
-    private var expandedHeight: CGFloat {
-        min(Self.expandedHeight, max(Self.minExpandedHeight, maxHeight))
     }
 
     var body: some View {
@@ -163,7 +157,8 @@ struct PlayerBar: View {
         PracticeView(controller: controller, previewTrack: sampleTrack, isBar: true)
             .padding(.horizontal, 22)
             .padding(.vertical, 18)
-            .frame(height: expandedHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { expandedHeight = $0 }
             .overlay(alignment: .topTrailing) {
                 chevron(up: false)
                     .padding(.top, 14)
@@ -274,7 +269,7 @@ struct PlayerBar: View {
 private let previewPalette = ArtworkPalette(cover: OKLCH(red: 0.43, green: 0.16, blue: 0.37))
 
 @MainActor
-private func barPreview(expanded: Bool, maxHeight: CGFloat = .infinity, palette: ArtworkPalette? = previewPalette, resuming: Bool = false) -> some View {
+private func barPreview(expanded: Bool, palette: ArtworkPalette? = previewPalette, resuming: Bool = false) -> some View {
     let container = try! AppSchema.inMemoryContainer()
     let context = container.mainContext
     let song = SavedSong.save(
@@ -302,8 +297,7 @@ private func barPreview(expanded: Bool, maxHeight: CGFloat = .infinity, palette:
         PlayerBar(
             controller: controller,
             sampleTrack: resuming ? nil : .init(id: "6", title: "Half Moon Motel", artistName: "The Velvet Arcade", palette: palette),
-            isExpanded: .constant(expanded),
-            maxHeight: maxHeight
+            isExpanded: .constant(expanded)
         )
     }
     .modelContainer(container)
@@ -329,8 +323,8 @@ private func barPreview(expanded: Bool, maxHeight: CGFloat = .infinity, palette:
     barPreview(expanded: true)
 }
 
-#Preview("Expanded, short window", traits: .fixedLayout(width: 1100, height: 360)) {
-    barPreview(expanded: true, maxHeight: 230)
+#Preview("Expanded, narrowest", traits: .fixedLayout(width: 440, height: 380)) {
+    barPreview(expanded: true)
 }
 
 #Preview("No palette", traits: .fixedLayout(width: 1100, height: 160)) {

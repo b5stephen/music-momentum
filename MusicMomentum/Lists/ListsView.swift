@@ -90,7 +90,6 @@ struct ListsView: View {
     @State private var matchMode: ListFilter.MatchMode = .all
     @State private var searchTerm = ""
     @State private var selection = Set<PersistentIdentifier>()
-    @State private var detailHeight: CGFloat = 0
     /// The room the table leaves under itself for the bar, which floats over
     /// it. Resizing the table while the bar animated made its rows flash, so
     /// it grows only once the bar has risen over it, and shrinks at once,
@@ -102,9 +101,6 @@ struct ListsView: View {
     /// came and went unreliably (the Speed button's cell never reported it),
     /// so a row pieced together from them stuck on or never lit.
     @State private var hoveredRow: PersistentIdentifier?
-    /// Enough of the table to keep choosing songs with the bar expanded:
-    /// the headers, about five rows and the selection bar.
-    private static let tableRoom: CGFloat = 300
     init(
         controller: PlaybackController,
         sampleTrack: PracticeView.Track? = nil,
@@ -271,12 +267,10 @@ struct ListsView: View {
                 }
                 .overlay(alignment: .bottom) {
                     PlayerBar(
-                        controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded,
-                        maxHeight: detailHeight - Self.tableRoom
+                        controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded
                     )
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reservePlayerRoom($0) }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailHeight = $0 }
         }
     }
 
