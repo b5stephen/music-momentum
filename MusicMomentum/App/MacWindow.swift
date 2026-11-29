@@ -32,7 +32,7 @@ struct MacWindow: View {
 
     /// Wide enough to keep Practice's own wide layout beside the sidebar.
     nonisolated static var wideWidth: CGFloat { 1180 }
-    nonisolated static var minWindowSize: CGSize { CGSize(width: 720, height: 600) }
+    nonisolated static var minWindowSize: CGSize { CGSize(width: 720, height: 500) }
     static let sidebarWidth: CGFloat = 272
 
     private enum Picking: Identifiable {
@@ -308,6 +308,10 @@ private struct PreviewWindow: View {
 
 #Preview("Compact, sidebar over", traits: .fixedLayout(width: 900, height: 700)) {
     previewWindow(track: previewTrack, sidebarOver: true)
+}
+
+#Preview("Smallest window", traits: .fixedLayout(width: 720, height: 500)) {
+    previewWindow(track: previewTrack)
 }
 
 #Preview("No song", traits: .fixedLayout(width: 1280, height: 820)) {
