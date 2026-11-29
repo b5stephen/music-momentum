@@ -33,7 +33,6 @@ struct PlayerBar: View {
     static let expandedHeight: CGFloat = 330
     /// Below this the expanded layout's right column no longer fits.
     private static let minExpandedHeight: CGFloat = 220
-    private static let radius: CGFloat = 14
 
     private var track: PracticeView.Track? {
         guard let song = controller.selectedSong else { return sampleTrack }
@@ -75,12 +74,13 @@ struct PlayerBar: View {
                 .padding(.horizontal, 20)
                 .frame(maxWidth: .infinity, minHeight: Self.collapsedHeight, alignment: .leading)
                 .modifier(ArtworkGround(palette: resuming.palette, isPlaying: false))
-                .clipShape(shape)
+                .clipped()
+                .overlay(alignment: .top) { topEdge }
         }
     }
 
-    private var shape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: Self.radius, topTrailingRadius: Self.radius)
+    private var topEdge: some View {
+        Rectangle().fill(.primary.opacity(0.1)).frame(height: 1)
     }
 
     private func bar(_ track: PracticeView.Track) -> some View {
@@ -97,8 +97,8 @@ struct PlayerBar: View {
         .overlay(alignment: .top) { handle }
         .modifier(ArtworkGround(palette: track.palette, isPlaying: controller.isPlaying))
         .background { if track.palette == nil { Rectangle().fill(.bar) } }
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(.primary.opacity(0.1), lineWidth: 1) }
+        .clipped()
+        .overlay(alignment: .top) { topEdge }
         .shadow(color: .black.opacity(0.3), radius: 18, y: -4)
         .focusedSceneValue(\.practiceActions, controller.surfaceActions(
             savedSong: savedSong,

@@ -85,6 +85,12 @@ struct ListsView: View {
     @State private var searchTerm = ""
     @State private var selection = Set<PersistentIdentifier>()
     @State private var detailHeight: CGFloat = 0
+    /// The room the table leaves under itself for the bar, which floats over
+    /// it. Resizing the table while the bar animated made its rows flash, so
+    /// it grows only once the bar has risen over it, and shrinks at once,
+    /// under a bar still on its way down.
+    @State private var playerInset: CGFloat = 0
+    @State private var growInset: Task<Void, Never>?
     /// The song cell under the pointer, whose artwork offers play. Only the
     /// Song column: a `Table` row has no hover, and its other cells' hover
     /// came and went unreliably (the Speed button's cell never reported it),
@@ -206,12 +212,30 @@ struct ListsView: View {
         } detail: {
             detail
                 .safeAreaInset(edge: .bottom, spacing: 0) {
+                    Color.clear.frame(height: playerInset)
+                }
+                .overlay(alignment: .bottom) {
                     PlayerBar(
                         controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded,
                         maxHeight: detailHeight - Self.tableRoom
                     )
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reservePlayerRoom($0) }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailHeight = $0 }
+        }
+    }
+
+    private func reservePlayerRoom(_ height: CGFloat) {
+        growInset?.cancel()
+        func set() {
+            var unanimated = Transaction()
+            unanimated.disablesAnimations = true
+            withTransaction(unanimated) { playerInset = height }
+        }
+        guard height > playerInset, playerInset > 0 else { return set() }
+        growInset = Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            if !Task.isCancelled { set() }
         }
     }
 
