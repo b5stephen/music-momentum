@@ -43,7 +43,7 @@ struct LibraryBrowseView: View {
         }
         .task { await loadRecentlyPlayed() }
         #else
-        List { sections }
+        List { Group { sections }.pickerRows() }
             .task { await loadRecentlyPlayed() }
         #endif
     }

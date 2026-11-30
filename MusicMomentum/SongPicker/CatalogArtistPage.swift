@@ -27,24 +27,27 @@ struct CatalogArtistPage: View {
                 )
             } else {
                 List {
-                    PageHeader(
-                        artwork: artist.artwork ?? loaded?.artwork,
-                        fallback: "music.microphone",
-                        isRound: true,
-                        title: artist.name,
-                        detail: (loaded ?? artist).genreNames?.first(where: { $0 != "Music" })
-                    )
-                    .listRowSeparator(.hidden)
-                    if let loaded {
-                        sections(loaded)
-                    } else {
-                        ForEach(0..<5, id: \.self) { index in
-                            SkeletonRow()
-                                .opacity(1 - Double(index) * 0.18)
-                                .listRowSeparator(.hidden)
+                    Group {
+                        PageHeader(
+                            artwork: artist.artwork ?? loaded?.artwork,
+                            fallback: "music.microphone",
+                            isRound: true,
+                            title: artist.name,
+                            detail: (loaded ?? artist).genreNames?.first(where: { $0 != "Music" })
+                        )
+                        .listRowSeparator(.hidden)
+                        if let loaded {
+                            sections(loaded)
+                        } else {
+                            ForEach(0..<5, id: \.self) { index in
+                                SkeletonRow()
+                                    .opacity(1 - Double(index) * 0.18)
+                                    .listRowSeparator(.hidden)
+                            }
+                            .accessibilityLabel("Loading \(artist.name)")
                         }
-                        .accessibilityLabel("Loading \(artist.name)")
                     }
+                    .pickerRows()
                 }
                 .listStyle(.plain)
             }

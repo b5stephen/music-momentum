@@ -98,7 +98,7 @@ struct SongSearchResults: View {
             .padding(.vertical, 8)
         }
         #else
-        List { sections }
+        List { Group { sections }.pickerRows() }
             .listStyle(.plain)
         #endif
     }

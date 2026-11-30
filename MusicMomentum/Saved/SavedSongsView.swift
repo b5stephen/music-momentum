@@ -49,11 +49,15 @@ struct SavedSongsView: View {
     @State private var hasLoadedFilter = false
     @State private var searchTerm = ""
     @State private var isSearchPresented = false
+    /// Set by focusing the search and cleared only by Done: tied to the
+    /// field instead, scrolling put the keyboard away and took the shelves
+    /// with it, so they could never be browsed.
+    @State private var isPickerShown = false
     /// The stack's path when it has no picker to push.
     @State private var savedPath: [LibraryPage] = []
 
     /// The picker's browsing and results, in place of Saved's songs.
-    private var isPicking: Bool { pickerNavigator != nil && isSearchPresented }
+    private var isPicking: Bool { pickerNavigator != nil && isPickerShown }
 
     /// With no lists there's nothing to fold, so Lists reads as Songs.
     private var showsFolders: Bool { layout == .lists && !lists.isEmpty }
@@ -194,7 +198,8 @@ struct SavedSongsView: View {
                 isAvailable: !recentlyChanged.isEmpty,
                 request: searchRequest,
                 text: $searchTerm,
-                isPresented: $isSearchPresented
+                isPresented: $isSearchPresented,
+                isPickerShown: $isPickerShown
             ))
             // The selection bar shares the bottom edge with the tab bar,
             // which drew over its ends; Photos and Mail hide it the same way.
@@ -319,6 +324,9 @@ struct SavedSongsView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if isPicking {
+            ToolbarItem(placement: actionPlacement) {
+                Button("Done") { closePicker() }
+            }
             ToolbarItem(placement: actionPlacement) { TapChoiceMenu() }
         } else if isSelecting {
             ToolbarItem(placement: .cancellationAction) {
@@ -842,6 +850,14 @@ struct SavedSongsView: View {
 
     // MARK: - Actions
 
+    /// Back to Saved, with nothing pushed or typed left over it.
+    private func closePicker() {
+        isPickerShown = false
+        isSearchPresented = false
+        pickerNavigator?.searchTerm = ""
+        pickerNavigator?.path.removeAll()
+    }
+
     private func chooseSong() {
         Task { showPicker = await controller.requestAuthorizationIfNeeded() }
     }
@@ -937,14 +953,14 @@ private struct SavedSearch: ViewModifier {
     let request: Int
     @Binding var text: String
     @Binding var isPresented: Bool
+    @Binding var isPickerShown: Bool
 
     func body(content: Content) -> some View {
         if let navigator {
             content
                 .onChange(of: request) { isPresented = true }
-                // Cancel goes back to Saved, so nothing pushed is left over it.
                 .onChange(of: isPresented) {
-                    if !isPresented { navigator.path.removeAll() }
+                    if isPresented { isPickerShown = true }
                 }
                 .searchable(
                     text: Binding(get: { navigator.searchTerm }, set: { navigator.searchTerm = $0 }),

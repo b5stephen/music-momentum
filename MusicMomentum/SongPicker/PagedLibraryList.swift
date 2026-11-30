@@ -66,28 +66,31 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
 
     private var rows: some View {
         List {
-            header()
-                .listRowSeparator(.hidden)
-            if let items {
-                ForEach(items) { row($0) }
-                if pages, items.hasNextBatch {
-                    // Rows are built lazily, so this only fetches once the
-                    // user scrolls to it.
-                    VStack(spacing: 12) {
-                        SkeletonRow().opacity(0.5)
-                        SkeletonRow().opacity(0.25)
-                    }
+            Group {
+                header()
                     .listRowSeparator(.hidden)
-                    .task(id: items.count) { await loadMore() }
-                }
-            } else {
-                ForEach(0..<5, id: \.self) { index in
-                    SkeletonRow()
-                        .opacity(1 - Double(index) * 0.18)
+                if let items {
+                    ForEach(items) { row($0) }
+                    if pages, items.hasNextBatch {
+                        // Rows are built lazily, so this only fetches once the
+                        // user scrolls to it.
+                        VStack(spacing: 12) {
+                            SkeletonRow().opacity(0.5)
+                            SkeletonRow().opacity(0.25)
+                        }
                         .listRowSeparator(.hidden)
+                        .task(id: items.count) { await loadMore() }
+                    }
+                } else {
+                    ForEach(0..<5, id: \.self) { index in
+                        SkeletonRow()
+                            .opacity(1 - Double(index) * 0.18)
+                            .listRowSeparator(.hidden)
+                    }
+                    .accessibilityLabel("Loading \(shelf)")
                 }
-                .accessibilityLabel("Loading \(shelf)")
             }
+            .pickerRows()
         }
         .listStyle(.plain)
     }

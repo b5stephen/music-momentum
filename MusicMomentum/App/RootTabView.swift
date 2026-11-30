@@ -78,6 +78,7 @@ struct RootTabView: View {
                     // stays where it is for the next one.
                     .practisePicking(controller: controller) {}
                     .pickerEnvironment(picker)
+                    .environment(\.pickerClearsRows, true)
                 }
             } else {
                 tabs

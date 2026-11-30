@@ -26,7 +26,20 @@ struct SongPickerContent: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Beside the floating card, where the cover's glow shows through the
+    /// page, so white rows would box the results off from it as they would
+    /// Saved's own.
+    @Entry var pickerClearsRows = false
+}
+
 extension View {
+    /// Goes on a picker List's content, since a row background set on the
+    /// List itself never reaches its rows.
+    func pickerRows() -> some View {
+        modifier(PickerRows())
+    }
+
     func pickerDestinations(onSelect: @escaping (Song) -> Void) -> some View {
         navigationDestination(for: LibraryPage.self) { page in
             LibraryPageView(page: page, onSelect: onSelect)
@@ -61,5 +74,13 @@ private struct PickerEnvironment: ViewModifier {
                     set: { if !$0 { navigator.failure = nil } }
                 )
             ) {}
+    }
+}
+
+private struct PickerRows: ViewModifier {
+    @Environment(\.pickerClearsRows) private var clears
+
+    func body(content: Content) -> some View {
+        content.listRowBackground(clears ? Color.clear : nil)
     }
 }
