@@ -15,10 +15,6 @@ struct SongPickerView: View {
     /// the sidebar's +. iOS picks on tap and shows neither button.
     var title = "Choose Song"
     var confirmTitle = "Open"
-    /// Where the rows' + puts a song without choosing it. A picker opened
-    /// from inside a list targets the list, as its title says; `nil` hides the
-    /// + where choosing a song already saves it and nothing else would.
-    var target: SaveTarget? = .saved
     let onSelect: (Song) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -45,7 +41,7 @@ struct SongPickerView: View {
             .id(isSearching)
             buttons
         }
-        .modifier(PickerEnvironment(picked: picked, target: target, actionTitle: confirmTitle))
+        .environment(\.pickedSong, picked)
         .onChange(of: searchTerm) { picked.clear() }
         .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 600)
         #else
@@ -61,7 +57,7 @@ struct SongPickerView: View {
                 .searchable(text: $searchTerm, prompt: "Saved, your library and Apple Music")
                 .onChange(of: searchTerm) { picked.clear() }
         }
-        .modifier(PickerEnvironment(picked: picked, target: target, actionTitle: confirmTitle))
+        .environment(\.pickedSong, picked)
         #endif
     }
 
@@ -113,20 +109,6 @@ struct SongPickerView: View {
     #endif
 }
 
-private struct PickerEnvironment: ViewModifier {
-    let picked: PickedSong
-    let target: SaveTarget?
-    let actionTitle: String
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.pickedSong, picked)
-            .environment(\.saveTarget, target)
-            .environment(\.pickActionTitle, actionTitle)
-            .showsSaveFeedback()
-    }
-}
-
 // MARK: - Previews
 
 #Preview("Browsing") {
@@ -134,9 +116,9 @@ private struct PickerEnvironment: ViewModifier {
         .modelContainer(try! AppSchema.inMemoryContainer())
 }
 
-#Preview("Adding to a list") {
-    let container = try! AppSchema.inMemoryContainer()
-    let list = PracticeList.create(name: "Acoustic", in: container.mainContext)
-    return SongPickerView(title: "Add Song to \u{201C}Acoustic\u{201D}", confirmTitle: "Add", target: .list(list)) { _ in }
-        .modelContainer(container)
+#if os(macOS)
+#Preview("Add to Saved, Mac") {
+    SongPickerView(title: "Add Song to Saved", confirmTitle: "Add") { _ in }
+        .modelContainer(try! AppSchema.inMemoryContainer())
 }
+#endif

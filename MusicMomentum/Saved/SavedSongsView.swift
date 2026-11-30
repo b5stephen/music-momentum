@@ -396,8 +396,7 @@ struct SavedSongsView: View {
                 let targetList = activeSingleList
                 SongPickerView(
                     title: targetList.map { "Add Song to \u{201C}\($0.name)\u{201D}" } ?? "Add Song to Saved",
-                    confirmTitle: "Add",
-                    target: SaveTarget(list: targetList)
+                    confirmTitle: "Add"
                 ) { song in
                     let saved = SavedSong.add(song: song, in: modelContext)
                     if let targetList {

@@ -20,11 +20,8 @@ struct PlayingInMusicSection: View {
         Group {
             if let song {
                 Section {
-                    HStack(spacing: 4) {
-                        Button { onSelect(song) } label: { label(song) }
-                            .buttonStyle(.plain)
-                        SaveSongButton(song: song)
-                    }
+                    Button { onSelect(song) } label: { label(song) }
+                        .buttonStyle(.plain)
                 }
             }
         }

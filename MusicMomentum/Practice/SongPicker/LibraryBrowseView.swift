@@ -338,22 +338,9 @@ private struct RecentlyPlayedCard: View {
     let onSelect: (Song) -> Void
 
     @Environment(\.pickedSong) private var picked
-    @Environment(\.saveTarget) private var target
-    @Environment(\.saveFeedback) private var feedback
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.pickActionTitle) private var actionTitle
 
     var body: some View {
         card
-            .contextMenu {
-                Button(actionTitle) { onSelect(song) }
-                if let target {
-                    Button("Add to \(target.name)") {
-                        target.add(song, in: modelContext)
-                        feedback?.show("Added \u{201C}\(song.title)\u{201D} to \(target.name)")
-                    }
-                }
-            }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
     }
@@ -663,7 +650,6 @@ private extension Track {
             .navigationBarTitleDisplayMode(.inline)
             #endif
     }
-    .environment(\.saveTarget, .saved)
     .modelContainer(container)
 }
 

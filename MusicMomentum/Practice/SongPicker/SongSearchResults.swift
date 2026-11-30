@@ -284,8 +284,6 @@ private struct SearchMessage: View {
     let container = try! AppSchema.inMemoryContainer()
     SavedSong.save(songID: "1", title: "Dreams", artistName: "Fleetwood Mac", artworkData: nil, speed: 0.8, in: container.mainContext)
     return SongSearchResults(term: "dreams") { _ in }
-        .environment(\.saveTarget, .saved)
-        .showsSaveFeedback()
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 640)
         #endif
