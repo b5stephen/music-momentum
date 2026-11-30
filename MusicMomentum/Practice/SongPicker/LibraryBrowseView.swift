@@ -20,10 +20,6 @@ struct LibraryBrowseView: View {
     ])
     private var saved: [SavedSong]
 
-    @State private var openingID: String?
-    @State private var missingID: String?
-    @Environment(\.pickedSong) private var picked
-
     private static let recentLimit = 3
 
     var body: some View {
@@ -54,7 +50,7 @@ struct LibraryBrowseView: View {
             if !recent.isEmpty {
                 Section("Practising lately") {
                     ForEach(recent) { song in
-                        recentRow(song)
+                        SavedPickRow(song: song, onSelect: onSelect)
                     }
                 }
             }
@@ -63,56 +59,6 @@ struct LibraryBrowseView: View {
 
     private var recent: [SavedSong] {
         Array(saved.prefix(Self.recentLimit))
-    }
-
-    @ViewBuilder
-    private func recentRow(_ song: SavedSong) -> some View {
-        let row = RecentRow(
-            song: song,
-            isLoading: openingID == song.songID,
-            isMissing: missingID == song.songID
-        )
-        #if os(macOS)
-        row
-            .padding(.vertical, 2)
-            .padding(.horizontal, 6)
-            .background(.primary.opacity(picked?.savedID == song.songID ? 0.14 : 0), in: .rect(cornerRadius: 6))
-            .contentShape(.rect)
-            .onTapGesture(count: 2) { practise(song, confirming: true) }
-            .simultaneousGesture(TapGesture().onEnded { practise(song, confirming: false) })
-            .accessibilityAddTraits(.isButton)
-        #else
-        Button {
-            practise(song, confirming: true)
-        } label: {
-            row
-        }
-        .buttonStyle(.plain)
-        #endif
-    }
-
-    /// `confirming` is false on a Mac's single click, which only picks the
-    /// song for the sheet's Open or Add button.
-    private func practise(_ song: SavedSong, confirming: Bool) {
-        openingID = song.songID
-        missingID = nil
-        Task {
-            let found = try? await SongLookup.song(
-                libraryID: song.songID,
-                catalogID: song.catalogID
-            )
-            openingID = nil
-            guard let found else {
-                missingID = song.songID
-                return
-            }
-            if confirming {
-                onSelect(found)
-            } else {
-                picked?.song = found
-                picked?.savedID = song.songID
-            }
-        }
     }
 
     private var artistsList: some View {
@@ -268,59 +214,6 @@ private struct ShelfRow: View {
             Spacer(minLength: 8)
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct RecentRow: View {
-    let song: SavedSong
-    let isLoading: Bool
-    let isMissing: Bool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            artwork
-            VStack(alignment: .leading, spacing: 2) {
-                Text(song.title)
-                    .font(.body)
-                    .lineLimit(1)
-                // Yellow on the icon only: red text reads as the coral tint.
-                HStack(spacing: 4) {
-                    if isMissing {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.yellow)
-                    }
-                    Text(isMissing ? "Not in your library any more" : song.artistName)
-                        .foregroundStyle(.secondary)
-                }
-                .font(.caption)
-                .lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            Text("\(song.percent)%")
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(Color.accentText)
-        }
-        .contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private var artwork: some View {
-        if isLoading {
-            placeholder { ProgressView() }
-        } else if let artwork = song.artwork {
-            ArtworkImage(artwork, width: 38, height: 38)
-                .clipShape(.rect(cornerRadius: 6))
-        } else {
-            placeholder { Image(systemName: "music.note").foregroundStyle(.secondary) }
-        }
-    }
-
-    private func placeholder<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        RoundedRectangle(cornerRadius: 6)
-            .fill(.quaternary)
-            .frame(width: 38, height: 38)
-            .overlay(content())
     }
 }
 

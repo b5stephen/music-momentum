@@ -21,22 +21,12 @@ struct SongPickerView: View {
     @State private var picked = PickedSong()
 
     @State private var searchTerm = ""
-    @State private var scope: SearchScope = .library
-    @State private var results: MusicItemCollection<Song> = []
-    @State private var isSearching = false
-    @State private var searchError: String?
-
-    enum SearchScope: String, CaseIterable, Identifiable {
-        case library = "My Library"
-        case catalog = "Apple Music"
-        var id: Self { self }
-    }
 
     var body: some View {
         #if os(macOS)
         // A sheet's toolbar on the Mac puts the title in its own band under the
-        // search field, and lets the list scroll under the source picker and
-        // the buttons, so the dialog lays out its own chrome around the stack.
+        // search field, and lets the list scroll under the buttons, so the
+        // dialog lays out its own chrome around the stack.
         VStack(spacing: 0) {
             header
             Divider()
@@ -48,8 +38,7 @@ struct SongPickerView: View {
             buttons
         }
         .environment(\.pickedSong, picked)
-        .task(id: SearchKey(term: searchTerm, scope: scope)) { await runSearch() }
-        .onChange(of: SearchKey(term: searchTerm, scope: scope)) { picked.clear() }
+        .onChange(of: searchTerm) { picked.clear() }
         .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 600)
         #else
         NavigationStack {
@@ -60,18 +49,9 @@ struct SongPickerView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }
                     }
-                    if isSearching {
-                        ToolbarItem(placement: .confirmationAction) { ProgressView() }
-                    }
                 }
-                .safeAreaInset(edge: .top) {
-                    sourcePicker
-                        .padding(.horizontal)
-                        .padding(.bottom, 8)
-                }
-                .searchable(text: $searchTerm, prompt: "Songs, artists, albums")
-                .task(id: SearchKey(term: searchTerm, scope: scope)) { await runSearch() }
-                .onChange(of: SearchKey(term: searchTerm, scope: scope)) { picked.clear() }
+                .searchable(text: $searchTerm, prompt: "Saved, your library and Apple Music")
+                .onChange(of: searchTerm) { picked.clear() }
         }
         .environment(\.pickedSong, picked)
         #endif
@@ -79,31 +59,11 @@ struct SongPickerView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let searchError {
-            SearchMessage(kind: .failed(searchError))
-        } else if searchTerm.isEmpty, scope == .library {
+        if searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             LibraryBrowseView { choose($0) }
-        } else if searchTerm.isEmpty {
-            SearchMessage(kind: .prompt)
-        } else if results.isEmpty {
-            SearchMessage(kind: .noResults(searchTerm))
         } else {
-            List(results) { song in
-                SongPickerRow(song: song) { choose($0) } label: {
-                    // The album is what tells recordings of one song apart.
-                    SongRow(song: song, showsAlbum: true)
-                }
-            }
-            .listStyle(.plain)
+            SongSearchResults(term: searchTerm) { choose($0) }
         }
-    }
-
-    private var sourcePicker: some View {
-        Picker("Source", selection: $scope) {
-            ForEach(SearchScope.allCases) { Text($0.rawValue).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
     }
 
     private func choose(_ song: Song) {
@@ -116,14 +76,7 @@ struct SongPickerView: View {
         VStack(spacing: 10) {
             Text(title)
                 .font(.headline)
-            HStack(spacing: 8) {
-                SearchField(text: $searchTerm, prompt: "Songs, artists, albums")
-                ProgressView()
-                    .controlSize(.small)
-                    .opacity(isSearching ? 1 : 0)
-            }
-            sourcePicker
-                .fixedSize()
+            SearchField(text: $searchTerm, prompt: "Saved, your library and Apple Music")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -146,92 +99,6 @@ struct SongPickerView: View {
         .overlay(alignment: .top) { Divider() }
     }
     #endif
-
-    private func runSearch() async {
-        let term = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else {
-            results = []
-            searchError = nil
-            isSearching = false
-            return
-        }
-
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
-
-        isSearching = true
-        let outcome: Result<MusicItemCollection<Song>, Error>
-        do {
-            switch scope {
-            case .catalog:
-                var request = MusicCatalogSearchRequest(term: term, types: [Song.self])
-                request.limit = 25
-                outcome = .success(try await request.response().songs)
-            case .library:
-                var request = MusicLibrarySearchRequest(term: term, types: [Song.self])
-                request.limit = 25
-                outcome = .success(try await request.response().songs)
-            }
-        } catch {
-            outcome = .failure(error)
-        }
-
-        // MusicKit reports a request cancelled mid-flight as a connection
-        // error, not `CancellationError`. The first catalog search is slow
-        // enough to be overtaken by the next keystroke, and used to flash
-        // "couldn't connect" until the newer search landed.
-        guard !Task.isCancelled else { return }
-        isSearching = false
-
-        switch outcome {
-        case .success(let songs):
-            results = songs
-            searchError = nil
-        case .failure(let error):
-            results = []
-            searchError = error.localizedDescription
-        }
-    }
-
-    private struct SearchKey: Equatable {
-        let term: String
-        let scope: SearchScope
-    }
-
-}
-
-private struct SearchMessage: View {
-    enum Kind {
-        /// Catalog only; the library is browsed instead.
-        case prompt
-        case noResults(String)
-        case failed(String)
-    }
-
-    let kind: Kind
-
-    var body: some View {
-        switch kind {
-        case .prompt:
-            ContentUnavailableView(
-                "Search Apple Music",
-                systemImage: "magnifyingglass",
-                description: Text("Or switch to My Library to browse what you already own.")
-            )
-        case .noResults(let term):
-            ContentUnavailableView(
-                "No results for \u{201C}\(term)\u{201D}",
-                systemImage: "magnifyingglass",
-                description: Text("Check the spelling, or try the other source.")
-            )
-        case .failed(let reason):
-            ContentUnavailableView(
-                "Search couldn't finish",
-                systemImage: "exclamationmark.triangle",
-                description: Text(reason)
-            )
-        }
-    }
 }
 
 // MARK: - Previews
@@ -247,15 +114,3 @@ private struct SearchMessage: View {
         .modelContainer(try! AppSchema.inMemoryContainer())
 }
 #endif
-
-#Preview("Nothing typed") {
-    SearchMessage(kind: .prompt)
-}
-
-#Preview("No results") {
-    SearchMessage(kind: .noResults("blakbird"))
-}
-
-#Preview("Search failed") {
-    SearchMessage(kind: .failed("The Internet connection appears to be offline."))
-}
