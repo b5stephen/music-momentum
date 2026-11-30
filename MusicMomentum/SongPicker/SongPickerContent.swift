@@ -43,6 +43,7 @@ extension View {
     func pickerDestinations(onSelect: @escaping (Song) -> Void) -> some View {
         navigationDestination(for: LibraryPage.self) { page in
             LibraryPageView(page: page, onSelect: onSelect)
+                .modifier(PickerPageBackground())
         }
     }
 
@@ -82,5 +83,23 @@ private struct PickerRows: ViewModifier {
 
     func body(content: Content) -> some View {
         content.listRowBackground(clears ? Color.clear : nil)
+    }
+}
+
+/// A pushed page gets the stack's opaque background of its own, which the
+/// root's clear one doesn't reach.
+private struct PickerPageBackground: ViewModifier {
+    @Environment(\.pickerClearsRows) private var clears
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if clears {
+            content.containerBackground(.clear, for: .navigation)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
