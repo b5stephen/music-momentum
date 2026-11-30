@@ -13,7 +13,7 @@ import SwiftUI
 @MainActor @Observable
 final class PickedSong {
     var song: Song?
-    /// The saved song behind a "Practising lately" row, whose `Song` is still
+    /// The saved song behind a "Practised Lately" row, whose `Song` is still
     /// being looked up when it's clicked.
     var savedID: String?
 

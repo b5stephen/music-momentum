@@ -6,7 +6,7 @@
 import MusicKit
 import SwiftUI
 
-/// A page pushed onto the song picker's stack, from Browse, from another
+/// A page pushed onto the song picker's stack, from Your Library, from another
 /// page or from a song's Go to Album or Go to Artist.
 struct LibraryPageView: View {
     let page: LibraryPage
@@ -30,7 +30,7 @@ struct LibraryPageView: View {
     /// (`affectsListeningHistory`), so this is what was played in Music.
     private var recentlyPlayedList: some View {
         PagedLibraryList(
-            title: "Recently Played",
+            title: "Played in Music",
             shelf: "recently played songs",
             emptyTitle: "Nothing played lately",
             emptyMessage: "Songs you play in Music on this Apple ID show up here.",
@@ -52,6 +52,7 @@ struct LibraryPageView: View {
     private var artistsList: some View {
         PagedLibraryList(
             title: "Artists",
+            subtitle: LibraryPage.Source.library.name,
             shelf: "artists",
             emptyTitle: "No artists yet",
             emptyMessage: "Artists you add to your library on this Apple ID show up here."
@@ -69,6 +70,7 @@ struct LibraryPageView: View {
     private func albumsList(by artist: Artist) -> some View {
         PagedLibraryList(
             title: artist.name,
+            subtitle: LibraryPage.Source.library.name,
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Nothing by this artist is in your library on this Apple ID."
@@ -87,6 +89,7 @@ struct LibraryPageView: View {
     private var albumsList: some View {
         PagedLibraryList(
             title: "Albums",
+            subtitle: LibraryPage.Source.library.name,
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Albums you add to your library on this Apple ID show up here."
@@ -104,6 +107,7 @@ struct LibraryPageView: View {
     private var playlistsList: some View {
         PagedLibraryList(
             title: "Playlists",
+            subtitle: LibraryPage.Source.library.name,
             shelf: "playlists",
             emptyTitle: "No playlists yet",
             emptyMessage: "Playlists you make or follow on this Apple ID show up here."
@@ -121,6 +125,7 @@ struct LibraryPageView: View {
     private var songsList: some View {
         PagedLibraryList(
             title: "Songs",
+            subtitle: LibraryPage.Source.library.name,
             shelf: "songs",
             emptyTitle: "No songs yet",
             emptyMessage: "Songs you add to your library on this Apple ID show up here."
@@ -136,7 +141,7 @@ struct LibraryPageView: View {
     }
 
     private func trackList(of album: Album, from source: LibraryPage.Source) -> some View {
-        trackList(title: album.title) {
+        trackList(title: album.title, subtitle: source.name) {
             switch source {
             case .library: try await album.with([.tracks], preferredSource: .library).tracks ?? []
             case .catalog: try await album.with([.tracks]).tracks ?? []
@@ -145,17 +150,19 @@ struct LibraryPageView: View {
     }
 
     private func trackList(of playlist: Playlist) -> some View {
-        trackList(title: playlist.name) {
+        trackList(title: playlist.name, subtitle: LibraryPage.Source.library.name) {
             try await playlist.with([.tracks], preferredSource: .library).tracks ?? []
         }
     }
 
     private func trackList(
         title: String,
+        subtitle: String,
         load: @escaping () async throws -> MusicItemCollection<Track>
     ) -> some View {
         PagedLibraryList(
             title: title,
+            subtitle: subtitle,
             shelf: "tracks",
             emptyTitle: "No tracks here",
             emptyMessage: "This one has nothing in it to play.",
@@ -231,6 +238,7 @@ private struct CatalogArtistPage: View {
             }
         }
         .navigationTitle(artist.name)
+        .navigationSubtitle(LibraryPage.Source.catalog.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -251,6 +259,8 @@ private struct CatalogArtistPage: View {
 /// empty and failure states.
 private struct PagedLibraryList<Item: MusicItem & Identifiable, Row: View>: View {
     let title: String
+    /// `nil` for Played in Music, which is listening history, not a source.
+    var subtitle: String?
     /// Plural, lower case: "Couldn't load your albums".
     let shelf: String
     let emptyTitle: String
@@ -315,6 +325,7 @@ private struct PagedLibraryList<Item: MusicItem & Identifiable, Row: View>: View
             }
         }
         .navigationTitle(title)
+        .navigationSubtitle(subtitle ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

@@ -73,7 +73,7 @@ struct LibraryBrowseView: View {
             .listRowBackground(Color.clear)
         } header: {
             NavigationLink(value: LibraryPage.recentlyPlayed) {
-                SectionTitle("Recently Played", showsChevron: true)
+                SectionTitle("Played in Music", showsChevron: true)
             }
             .buttonStyle(.plain)
         }
@@ -84,7 +84,7 @@ struct LibraryBrowseView: View {
             shelfLink("Playlists", systemImage: "music.note.list", to: .playlists)
             shelfLink("Songs", systemImage: "music.note", to: .songs)
         } header: {
-            SectionTitle("Browse")
+            SectionTitle("Your Library")
         }
 
         if !recent.isEmpty {
@@ -93,7 +93,7 @@ struct LibraryBrowseView: View {
                     SavedPickRow(song: song, onSelect: onSelect)
                 }
             } header: {
-                SectionTitle("Practising lately")
+                SectionTitle("Practised Lately")
             }
         }
     }

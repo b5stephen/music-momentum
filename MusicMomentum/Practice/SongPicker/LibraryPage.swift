@@ -17,5 +17,14 @@ enum LibraryPage: Hashable {
     /// filtering; a catalog artist has top songs and albums of its own.
     enum Source: Hashable {
         case library, catalog
+
+        /// The picker's section heading for the same source, as a pushed
+        /// page's subtitle: an album or artist page looks the same either way.
+        var name: String {
+            switch self {
+            case .library: "Your Library"
+            case .catalog: "Apple Music"
+            }
+        }
     }
 }

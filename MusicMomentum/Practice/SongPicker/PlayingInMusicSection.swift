@@ -10,7 +10,7 @@ import SwiftUI
 
 /// The song the Music app has queued, offered first: hearing a song in Music
 /// and wanting to work on it is the commonest way in. `SystemMusicPlayer` is
-/// unavailable on macOS, where Recently Played stands in.
+/// unavailable on macOS, where Played in Music stands in.
 struct PlayingInMusicSection: View {
     let onSelect: (Song) -> Void
 

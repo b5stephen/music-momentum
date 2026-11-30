@@ -7,7 +7,7 @@ import MusicKit
 import SwiftData
 import SwiftUI
 
-/// A saved song offered for picking ("Practising lately", search's Saved
+/// A saved song offered for picking ("Practised Lately", search's Saved
 /// section). Its `Song` has to be looked up first, so the row owns the
 /// spinner and the "not in your library any more" state.
 struct SavedPickRow: View {
