@@ -8,13 +8,22 @@ import MusicKit
 import Observation
 import SwiftUI
 
-/// The song picker's stack, so a song's Go to Album or Go to Artist can push
-/// onto it from any row, and a search can pop it.
+/// The song picker's stack and search, so a song's Go to Album or Go to
+/// Artist can push onto it from any row, and a search can pop it. The Search
+/// tab's one lives in `RootTabView`, so its place survives switching tabs and
+/// rotating in and out of the floating layout; each sheet has its own.
 @MainActor @Observable
 final class PickerNavigator {
     var path: [LibraryPage] = []
+    var searchTerm = ""
+    var scope = PickerScope.all
+    let picked = PickedSong()
     /// What a Go to … or Open in Music couldn't do, for the picker's alert.
     var failure: String?
+
+    var isSearching: Bool {
+        !searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     func goToAlbum(of song: Song) async {
         let (song, source) = await browsable(song)

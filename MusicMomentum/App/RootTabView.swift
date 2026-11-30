@@ -6,10 +6,11 @@
 import SwiftData
 import SwiftUI
 
-/// Hands the one `PlaybackController`, which `AppModel` owns, to both
-/// screens; `TabView` keeps the practice tab alive so switching away doesn't
+/// Hands the one `PlaybackController`, which `AppModel` owns, to every
+/// screen; `TabView` keeps the practice tab alive so switching away doesn't
 /// tear down the screen. A wide landscape window drops the tabs and floats
-/// Practice over Saved; a Mac window has Saved as a sidebar instead.
+/// Practice over Saved, whose search stands in for the Search tab; a Mac
+/// window has Saved as a sidebar instead.
 struct RootTabView: View {
     /// Stands in for a loaded song; see `SampleSong`.
     var sampleTrack: PracticeView.Track?
@@ -20,13 +21,29 @@ struct RootTabView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var cover = CoverPalette()
     #if os(iOS)
-    @State private var tab: TabID = .practice
+    @State private var tab: TabID
     @State private var floats = false
+    /// Here rather than in the tab, so the place survives rotating in and out
+    /// of the floating layout, which rebuilds both.
+    @State private var picker = PickerNavigator()
+    @State private var searchRequest = 0
     #endif
 
     #if os(iOS)
-    private enum TabID {
-        case practice, saved
+    enum TabID {
+        case practice, saved, search
+    }
+
+    init(
+        sampleTrack: PracticeView.Track? = nil,
+        controller: PlaybackController,
+        practicePalette: Binding<ArtworkPalette?>,
+        initialTab: TabID = .practice
+    ) {
+        self.sampleTrack = sampleTrack
+        self.controller = controller
+        _practicePalette = practicePalette
+        _tab = State(initialValue: initialTab)
     }
     #endif
 
@@ -51,9 +68,16 @@ struct RootTabView: View {
         Group {
             if floats {
                 FloatingLayout(palette: practicePalette) {
-                    PracticeView(controller: controller, previewTrack: sampleTrack, savedIsBeside: true)
+                    PracticeView(controller: controller, previewTrack: sampleTrack, savedIsBeside: true, onFindSong: findSong)
                 } saved: {
-                    SavedSongsView(controller: controller, isBesidePractice: true, previewCurrentID: sampleTrack?.id) {}
+                    SavedSongsView(
+                        controller: controller, isBesidePractice: true, previewCurrentID: sampleTrack?.id,
+                        pickerNavigator: picker, searchRequest: searchRequest
+                    ) {}
+                    // The song loads into the card beside it, and the search
+                    // stays where it is for the next one.
+                    .practisePicking(controller: controller) {}
+                    .pickerEnvironment(picker)
                 }
             } else {
                 tabs
@@ -67,12 +91,17 @@ struct RootTabView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Practice", systemImage: "guitars", value: .practice) {
-                PracticeView(controller: controller, previewTrack: sampleTrack)
+                PracticeView(controller: controller, previewTrack: sampleTrack, onFindSong: findSong)
                     .environment(\.colorScheme, colorScheme)
             }
 
             Tab("Saved", systemImage: "bookmark", value: .saved) {
-                SavedSongsView(controller: controller, previewCurrentID: sampleTrack?.id) { tab = .practice }
+                SavedSongsView(controller: controller, previewCurrentID: sampleTrack?.id, onFindSong: findSong) { tab = .practice }
+                    .environment(\.colorScheme, colorScheme)
+            }
+
+            Tab("Search", systemImage: "magnifyingglass", value: .search, role: .search) {
+                SearchTab(navigator: picker, controller: controller) { tab = .practice }
                     .environment(\.colorScheme, colorScheme)
             }
         }
@@ -82,6 +111,16 @@ struct RootTabView: View {
         // bar is held dark; each tab gets the real scheme back.
         .tint(tab == .practice ? practicePalette?.tint : nil)
         .environment(\.colorScheme, tab == .practice && practicePalette != nil ? .dark : colorScheme)
+    }
+
+    /// Choose a Song, ⌘F and Saved's Find a Song: the Search tab, or beside
+    /// the floating card the search that stands in for it.
+    private func findSong() {
+        if floats {
+            searchRequest += 1
+        } else {
+            tab = .search
+        }
     }
 
     /// Landscape, with room for Saved beside the narrowest card and for the
@@ -255,14 +294,19 @@ private struct FloatingLayout<Practice: View, Saved: View>: View {
 
 private struct PreviewRoot: View {
     var sampleTrack: PracticeView.Track?
+    #if os(iOS)
+    var tab = RootTabView.TabID.practice
+    #endif
     @State private var controller = PlaybackController()
     @State private var palette: ArtworkPalette?
 
     var body: some View {
+        #if os(iOS)
+        RootTabView(sampleTrack: sampleTrack, controller: controller, practicePalette: $palette, initialTab: tab)
+        #else
         RootTabView(sampleTrack: sampleTrack, controller: controller, practicePalette: $palette)
-            #if os(macOS)
             .environment(MiniPlayerSwitch())
-            #endif
+        #endif
     }
 }
 
@@ -272,6 +316,11 @@ private struct PreviewRoot: View {
 }
 
 #if os(iOS)
+#Preview("Search tab") {
+    PreviewRoot(tab: .search)
+        .modelContainer(previewContainer())
+}
+
 #Preview("Floating, 11-inch", traits: .fixedLayout(width: 1180, height: 820)) {
     floatingPreview(palette: ArtworkPalette(cover: OKLCH(red: 0.88, green: 0.64, blue: 0.05)))
 }

@@ -28,6 +28,9 @@ struct PracticeView: View {
     /// without the screen around them, so Mark, A·B and the lane behave
     /// exactly as they do here. The bar paints the ground.
     var isBar = false
+    /// Choose a Song and ⌘F on iOS, where choosing what to practise is the
+    /// Search tab, or the search beside the floating card, not a sheet.
+    var onFindSong: @MainActor () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) var modelContext
     @Environment(\.undoManager) private var undoManager
@@ -36,7 +39,9 @@ struct PracticeView: View {
     #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query private var savedSongs: [SavedSong]
+    #if os(macOS)
     @State private var picking: Picking?
+    #endif
     @State var markerSheet: MarkerSheet?
     /// The marker an Edit Marker sheet was opened on while it was still the
     /// one Mark just made, so Make a loop can replace it.
@@ -72,11 +77,21 @@ struct PracticeView: View {
     /// Measured, so the title fades out just short of a save prompt growing over it.
     @State private var headerButtonsWidth: CGFloat = 0
 
-    /// Change Song loads what's picked; Add only saves it, as the menu's
-    /// Add Song to Saved does.
+    #if os(macOS)
+    /// The empty screen's Choose a Song; the window's Change Song and Add
+    /// are `MacWindow`'s.
     private enum Picking: Identifiable {
-        case change, add
+        case change
         var id: Self { self }
+    }
+    #endif
+
+    private var isPicking: Bool {
+        #if os(macOS)
+        picking != nil
+        #else
+        false
+        #endif
     }
 
     /// Editing carries the marker's identity so switching straight from one
@@ -140,21 +155,14 @@ struct PracticeView: View {
 
     var body: some View {
         surface
-        .sheet(item: $picking) { picking in
-            Group {
-                switch picking {
-                case .change:
-                    SongPickerView { song in
-                        Task { await controller.select(song: song) }
-                    }
-                case .add:
-                    SongPickerView(title: "Add Song to Saved", confirmTitle: "Add") { song in
-                        SavedSong.add(song: song, in: modelContext)
-                    }
-                }
+        #if os(macOS)
+        .sheet(item: $picking) { _ in
+            SongPickerView { song in
+                Task { await controller.select(song: song) }
             }
             .tint(nil as Color?)
         }
+        #endif
         .sheet(item: $markerSheet) { sheet in
             Group {
                 if let duration = controller.duration {
@@ -234,9 +242,8 @@ struct PracticeView: View {
             \.windowActions,
             WindowActions(
                 canPickSong: controller.canUseMusic,
-                isSheetOpen: picking != nil || markerSheet != nil,
-                changeSong: { pick(.change) },
-                addSong: { pick(.add) }
+                isSheetOpen: markerSheet != nil,
+                changeSong: { onFindSong() }
             )
         )
         #endif
@@ -1127,11 +1134,12 @@ struct PracticeView: View {
 
     private static let headerButtonSide: CGFloat = 44
     private static let headerButtonGap: CGFloat = 8
-    private static let collapsedHeaderButtons = headerButtonSide
-    /// What the title always leaves beside it, so a save prompt growing over
-    /// it never reflows it. Nothing once the buttons are lifted into a row of
-    /// their own, where reserving it wrapped titles short of an empty edge.
-    private static let collapsedHeaderReserve = collapsedHeaderButtons + 10
+    /// With no save prompt there's nothing beside the title: Change Song
+    /// was the one button that stayed, and the Search tab does its job.
+    private static let collapsedHeaderButtons: CGFloat = 0
+    /// What the title always leaves beside it. The save prompt grows over
+    /// it behind the fade rather than reflowing it.
+    private static let collapsedHeaderReserve: CGFloat = 0
 
     private func headerButtonsReserve(lift: CGFloat, coverSide: CGFloat) -> CGFloat {
         Self.buttonsClearTitle(lift: lift, coverSide: coverSide) ? 0 : Self.collapsedHeaderReserve
@@ -1151,8 +1159,8 @@ struct PracticeView: View {
 
     /// The cover and title as one group, centred over the wheel like the
     /// buttons under them. Aligned to the column's leading edge instead, the
-    /// header fought the centred wheel, and Change Song pinned to the
-    /// trailing edge sat apart from the song it changes.
+    /// header fought the centred wheel. The save prompt's row is held even
+    /// while empty, so the wheel doesn't jump when it appears.
     private func wideHeader(_ track: Track, coverSide: CGFloat, width: CGFloat) -> some View {
         VStack(spacing: PracticeLayout.wideHeaderSpacing) {
             HStack(spacing: 14) {
@@ -1171,6 +1179,7 @@ struct PracticeView: View {
                     }
             }
             headerButtons
+                .frame(height: Self.headerButtonSide)
         }
         .padding(.horizontal, Self.sideMargin)
     }
@@ -1249,7 +1258,6 @@ struct PracticeView: View {
                 saveButton
                     .transition(.opacity.combined(with: .scale(scale: 0.6, anchor: .trailing)))
             }
-            changeSongButton
         }
         .animation(.bouncy(duration: 0.4), value: showsSavePrompt)
         .dynamicTypeSize(...PracticeLayout.headerTypeLimit)
@@ -1305,21 +1313,6 @@ struct PracticeView: View {
         .accessibilityLabel(hasLoopToSave ? title : savedSong != nil ? "Update saved speed to \(percent)%" : "Save at \(percent)%")
     }
 
-    private var changeSongButton: some View {
-        Button {
-            pick(.change)
-        } label: {
-            Image(systemName: "arrow.left.arrow.right")
-                .font(.subheadline.weight(.semibold))
-                .frame(width: Self.headerButtonSide, height: Self.headerButtonSide)
-                .modifier(ButtonGlass())
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .disabled(!controller.canUseMusic)
-        .accessibilityLabel("Change song")
-    }
-
     /// Reads the `@Query` results rather than fetching, so the save button restyles
     /// the moment the store changes — including from the Saved tab.
     var savedSong: SavedSong? {
@@ -1327,10 +1320,14 @@ struct PracticeView: View {
         return savedSongs.first { $0.matches(songID: track.id, catalogID: track.catalogID) }
     }
 
-    private func pick(_ picking: Picking) {
+    private func chooseSong() {
+        #if os(macOS)
         Task {
-            if await controller.requestAuthorizationIfNeeded() { self.picking = picking }
+            if await controller.requestAuthorizationIfNeeded() { picking = .change }
         }
+        #else
+        onFindSong()
+        #endif
     }
 
     /// The marker Mark just made, offered for naming. Its date also spots a double press.
@@ -1361,7 +1358,7 @@ struct PracticeView: View {
     #if os(iOS)
     /// Hidden behind a sheet, which would leave it counting down unseen.
     private var toastMarker: SongMarker? {
-        guard let justMarked, picking == nil, markerSheet == nil else { return nil }
+        guard let justMarked, !isPicking, markerSheet == nil else { return nil }
         return marker(for: justMarked.id)
     }
 
@@ -1479,7 +1476,7 @@ struct PracticeView: View {
             savedSpeedPercent: savedSong?.percent,
             canEditSpeed: true,
             clipNames: clips.prefix(9).map(\.name),
-            isBlocked: markerSheet != nil || picking != nil,
+            isBlocked: markerSheet != nil || isPicking,
             abStep: abStep,
             canDiscardAB: controller.ab != nil,
             canSaveLoop: hasLoopToSave,
@@ -1532,7 +1529,7 @@ struct PracticeView: View {
                     ? "Or pick one of your saved songs."
                     : "Or open Saved to pick up where you left off."
         ) {
-            pick(.change)
+            chooseSong()
         }
     }
 

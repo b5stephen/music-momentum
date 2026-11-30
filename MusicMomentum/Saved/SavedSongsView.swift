@@ -15,6 +15,14 @@ struct SavedSongsView: View {
     /// Stands in for `controller.selectedSong` in previews, since `Song` has
     /// no public initialiser.
     var previewCurrentID: String?
+    /// Beside the floating card, where there's no Search tab, Saved's own
+    /// search becomes it: focused, it browses everything the picker does, and
+    /// typing searches Saved, your library and Apple Music.
+    var pickerNavigator: PickerNavigator?
+    /// Bumped to open that search, for Practice's Choose a Song.
+    var searchRequest = 0
+    /// Brings the Search tab forward, where there is one.
+    var onFindSong: () -> Void = {}
     /// Brings the practice tab forward.
     let onPractice: () -> Void
 
@@ -40,6 +48,12 @@ struct SavedSongsView: View {
     @State private var filter: ListFilter = .all
     @State private var hasLoadedFilter = false
     @State private var searchTerm = ""
+    @State private var isSearchPresented = false
+    /// The stack's path when it has no picker to push.
+    @State private var savedPath: [LibraryPage] = []
+
+    /// The picker's browsing and results, in place of Saved's songs.
+    private var isPicking: Bool { pickerNavigator != nil && isSearchPresented }
 
     /// With no lists there's nothing to fold, so Lists reads as Songs.
     private var showsFolders: Bool { layout == .lists && !lists.isEmpty }
@@ -155,95 +169,14 @@ struct SavedSongsView: View {
         }
     }
 
+    private var path: Binding<[LibraryPage]> {
+        guard let pickerNavigator else { return $savedPath }
+        return Binding(get: { pickerNavigator.path }, set: { pickerNavigator.path = $0 })
+    }
+
     var body: some View {
-        NavigationStack {
-            Group {
-                if recentlyChanged.isEmpty, isBesidePractice {
-                    ContentUnavailableView("No saved songs yet", systemImage: "bookmark")
-                } else if recentlyChanged.isEmpty {
-                    AroundCrease {
-                        ContentUnavailableView {
-                            emptyLabel
-                        } description: {
-                            emptyDescription
-                        } actions: {
-                            addSongButton
-                        }
-                    } above: {
-                        ContentUnavailableView {
-                            emptyLabel
-                        } description: {
-                            emptyDescription
-                        }
-                    } below: {
-                        addSongButton
-                    }
-                } else {
-                    // The List stays the root even when the filter empties it:
-                    // wrapped in a stack, it lost the large title. The chips
-                    // are its first row, scrolling away as the Mac sidebar's
-                    // search field does; in a bar on the List, the bar's edge
-                    // blur lay over the large title in a narrow window.
-                    List(selection: selection) {
-                        if showsFolders {
-                            ForEach(folders) { folder in
-                                Section {
-                                    if isExpanded(folder) {
-                                        ForEach(folder.songs) { row($0, in: folder) }
-                                    }
-                                } header: {
-                                    folderHeader(folder)
-                                }
-                                // A section of its own: after song rows in the
-                                // folder's section, List crashed casting its cell.
-                                if isExpanded(folder), let list = folder.list, showsAddSongsRow {
-                                    Section { addSongsRow(list) }
-                                }
-                            }
-                        } else {
-                            if !lists.isEmpty {
-                                filterBar
-                            }
-                            ForEach(sections) { section in
-                                if isGrouped {
-                                    Section {
-                                        ForEach(section.songs) { row($0) }
-                                    } header: {
-                                        Text(section.title)
-                                    }
-                                    #if os(iOS)
-                                    .sectionIndexLabel(section.indexLabel)
-                                    #endif
-                                } else {
-                                    Section {
-                                        ForEach(section.songs) { row($0) }
-                                    }
-                                }
-                            }
-                            // An empty list has its own empty state with the same button.
-                            if let list = activeSingleList, showsAddSongsRow, !filteredSongs.isEmpty {
-                                Section { addSongsRow(list) }
-                            }
-                        }
-                    }
-                    .listStyle(.plain)
-                    #if os(iOS)
-                    .listSectionSpacing(0)
-                    .listSectionIndexVisibility(showsIndex ? .visible : .hidden)
-                    .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
-                    #endif
-                    .overlay {
-                        if filteredSongs.isEmpty {
-                            filteredEmptyState
-                        }
-                    }
-                    .animation(.snappy, value: order)
-                    .animation(.snappy, value: isGrouped)
-                    .animation(.snappy, value: filter)
-                    .animation(.snappy, value: layout)
-                    .animation(.snappy, value: collapsed.ids)
-                }
-            }
+        NavigationStack(path: path) {
+            content
             // Beside the card, the stack's own opaque background (and the
             // rows', cleared above) would box the list off from the cover's glow.
             #if os(iOS)
@@ -256,137 +189,19 @@ struct SavedSongsView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(isBesidePractice ? .inline : .automatic)
             #endif
-            .conditionalSearchable(!recentlyChanged.isEmpty, text: $searchTerm)
+            .modifier(SavedSearch(
+                navigator: pickerNavigator,
+                isAvailable: !recentlyChanged.isEmpty,
+                request: searchRequest,
+                text: $searchTerm,
+                isPresented: $isSearchPresented
+            ))
             // The selection bar shares the bottom edge with the tab bar,
             // which drew over its ends; Photos and Mail hide it the same way.
             #if os(iOS)
             .toolbar(isSelecting ? .hidden : .automatic, for: .tabBar)
             #endif
-            .toolbar {
-                if isSelecting {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { endSelection() }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(allVisibleSelected ? "Deselect All" : "Select All") {
-                            if allVisibleSelected {
-                                selectedIDs.removeAll()
-                            } else {
-                                selectedIDs = Set(visibleRows)
-                            }
-                        }
-                    }
-                    #if os(iOS)
-                    ToolbarItemGroup(placement: .bottomBar) { selectionActions }
-                    #else
-                    ToolbarItemGroup(placement: .automatic) { selectionActions }
-                    #endif
-                } else {
-                    // Hidden rather than disabled: a greyed glyph beside Add read
-                    // as a second, broken add button.
-                    if !recentlyChanged.isEmpty {
-                        ToolbarItem(placement: actionPlacement) {
-                            Menu {
-                                Picker("Sort By", selection: $order) {
-                                    ForEach(SongOrder.allCases) { order in
-                                        Text(order.title).tag(order)
-                                    }
-                                }
-                                .pickerStyle(.inline)
-                            } label: {
-                                // An `Image`, not a `Label`: the toolbar drops a
-                                // label's foreground style and draws it black.
-                                Image(systemName: "arrow.up.arrow.down")
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                            .accessibilityLabel("Sort")
-                        }
-                    }
-                    ToolbarItem(placement: actionPlacement) {
-                        if let list = activeSingleList {
-                            Menu {
-                                Button {
-                                    addingSongsToList = list
-                                } label: {
-                                    Label("Add from Saved\u{2026}", systemImage: "bookmark")
-                                }
-                                Button {
-                                    chooseSong()
-                                } label: {
-                                    Label("Add from Apple Music\u{2026}", systemImage: "music.note.list")
-                                }
-                                .disabled(!controller.canUseMusic)
-                            } label: {
-                                Image(systemName: "plus")
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                            .accessibilityLabel("Add Songs")
-                        } else {
-                            Button {
-                                chooseSong()
-                            } label: {
-                                // Recoloured by hand, so it has to grey itself when disabled.
-                                Image(systemName: "plus")
-                                    .foregroundStyle(controller.canUseMusic ? Color.accentColor : Color.tertiaryLabel)
-                            }
-                            .accessibilityLabel("Add Song")
-                            .disabled(!controller.canUseMusic)
-                        }
-                    }
-                    if !recentlyChanged.isEmpty || !lists.isEmpty {
-                        ToolbarItem(placement: actionPlacement) {
-                            Menu {
-                                if !filteredSongs.isEmpty {
-                                    Button {
-                                        isSelecting = true
-                                    } label: {
-                                        Label("Select Songs", systemImage: "checkmark.circle")
-                                    }
-                                }
-                                Button {
-                                    listPrompt = .create()
-                                } label: {
-                                    Label("New List\u{2026}", systemImage: "folder.badge.plus")
-                                }
-                                if !lists.isEmpty {
-                                    Button {
-                                        showingListManager = true
-                                    } label: {
-                                        Label("Manage Lists\u{2026}", systemImage: "list.bullet")
-                                    }
-                                    // Toggles, not an inline picker: an inline picker
-                                    // is its own untitled menu section on iOS, so
-                                    // neither its label nor a Section wrapped
-                                    // around it shows as a header.
-                                    Section("View As") {
-                                        ForEach(SavedLayout.allCases) { choice in
-                                            Toggle(isOn: Binding {
-                                                layout == choice
-                                            } set: { isOn in
-                                                if isOn { layout = choice }
-                                            }) {
-                                                Label(choice.title, systemImage: choice.systemImage)
-                                            }
-                                        }
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                            .accessibilityLabel("More")
-                        }
-                    }
-                    #if DEBUG
-                    if showsDebugMenu {
-                        ToolbarSpacer(.fixed, placement: .primaryAction)
-                        ToolbarItem(placement: .primaryAction) {
-                            CloudKitSchemaMenu()
-                        }
-                    }
-                    #endif
-                }
-            }
+            .toolbar { toolbarContent }
             #if DEBUG
             .onShake {
                 if SampleSong.isRequested { showsDebugMenu.toggle() }
@@ -498,6 +313,220 @@ struct SavedSongsView: View {
             }
             .onChange(of: showPicker) { if !showPicker { settleGrouping() } }
             .onChange(of: scenePhase) { if scenePhase == .active { settleGrouping() } }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        if isPicking {
+            ToolbarItem(placement: actionPlacement) { TapChoiceMenu() }
+        } else if isSelecting {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") { endSelection() }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button(allVisibleSelected ? "Deselect All" : "Select All") {
+                    if allVisibleSelected {
+                        selectedIDs.removeAll()
+                    } else {
+                        selectedIDs = Set(visibleRows)
+                    }
+                }
+            }
+            #if os(iOS)
+            ToolbarItemGroup(placement: .bottomBar) { selectionActions }
+            #else
+            ToolbarItemGroup(placement: .automatic) { selectionActions }
+            #endif
+        } else {
+            // Hidden rather than disabled: a greyed glyph beside Add read
+            // as a second, broken add button.
+            if !recentlyChanged.isEmpty {
+                ToolbarItem(placement: actionPlacement) {
+                    Menu {
+                        Picker("Sort By", selection: $order) {
+                            ForEach(SongOrder.allCases) { order in
+                                Text(order.title).tag(order)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        // An `Image`, not a `Label`: the toolbar drops a
+                        // label's foreground style and draws it black.
+                        Image(systemName: "arrow.up.arrow.down")
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .accessibilityLabel("Sort")
+                }
+            }
+            // Only a list keeps a +: adding into it is what its sheet
+            // is for. Otherwise songs come from the search.
+            if let list = activeSingleList {
+                ToolbarItem(placement: actionPlacement) {
+                    Menu {
+                        Button {
+                            addingSongsToList = list
+                        } label: {
+                            Label("Add from Saved\u{2026}", systemImage: "bookmark")
+                        }
+                        Button {
+                            chooseSong()
+                        } label: {
+                            Label("Add from Apple Music\u{2026}", systemImage: "music.note.list")
+                        }
+                        .disabled(!controller.canUseMusic)
+                    } label: {
+                        Image(systemName: "plus")
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .accessibilityLabel("Add Songs")
+                }
+            }
+            if !recentlyChanged.isEmpty || !lists.isEmpty {
+                ToolbarItem(placement: actionPlacement) {
+                    Menu {
+                        if !filteredSongs.isEmpty {
+                            Button {
+                                isSelecting = true
+                            } label: {
+                                Label("Select Songs", systemImage: "checkmark.circle")
+                            }
+                        }
+                        Button {
+                            listPrompt = .create()
+                        } label: {
+                            Label("New List\u{2026}", systemImage: "folder.badge.plus")
+                        }
+                        if !lists.isEmpty {
+                            Button {
+                                showingListManager = true
+                            } label: {
+                                Label("Manage Lists\u{2026}", systemImage: "list.bullet")
+                            }
+                            // Toggles, not an inline picker: an inline picker
+                            // is its own untitled menu section on iOS, so
+                            // neither its label nor a Section wrapped
+                            // around it shows as a header.
+                            Section("View As") {
+                                ForEach(SavedLayout.allCases) { choice in
+                                    Toggle(isOn: Binding {
+                                        layout == choice
+                                    } set: { isOn in
+                                        if isOn { layout = choice }
+                                    }) {
+                                        Label(choice.title, systemImage: choice.systemImage)
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .accessibilityLabel("More")
+                }
+            }
+            #if DEBUG
+            if showsDebugMenu {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+                ToolbarItem(placement: .primaryAction) {
+                    CloudKitSchemaMenu()
+                }
+            }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        Group {
+            if isPicking, let pickerNavigator {
+                PractisePickerContent(navigator: pickerNavigator)
+            } else if recentlyChanged.isEmpty, isBesidePractice {
+                ContentUnavailableView("No saved songs yet", systemImage: "bookmark")
+            } else if recentlyChanged.isEmpty {
+                AroundCrease {
+                    ContentUnavailableView {
+                        emptyLabel
+                    } description: {
+                        emptyDescription
+                    } actions: {
+                        addSongButton
+                    }
+                } above: {
+                    ContentUnavailableView {
+                        emptyLabel
+                    } description: {
+                        emptyDescription
+                    }
+                } below: {
+                    addSongButton
+                }
+            } else {
+                // The List stays the root even when the filter empties it:
+                // wrapped in a stack, it lost the large title. The chips
+                // are its first row, scrolling away as the Mac sidebar's
+                // search field does; in a bar on the List, the bar's edge
+                // blur lay over the large title in a narrow window.
+                List(selection: selection) {
+                    if showsFolders {
+                        ForEach(folders) { folder in
+                            Section {
+                                if isExpanded(folder) {
+                                    ForEach(folder.songs) { row($0, in: folder) }
+                                }
+                            } header: {
+                                folderHeader(folder)
+                            }
+                            // A section of its own: after song rows in the
+                            // folder's section, List crashed casting its cell.
+                            if isExpanded(folder), let list = folder.list, showsAddSongsRow {
+                                Section { addSongsRow(list) }
+                            }
+                        }
+                    } else {
+                        if !lists.isEmpty {
+                            filterBar
+                        }
+                        ForEach(sections) { section in
+                            if isGrouped {
+                                Section {
+                                    ForEach(section.songs) { row($0) }
+                                } header: {
+                                    Text(section.title)
+                                }
+                                #if os(iOS)
+                                .sectionIndexLabel(section.indexLabel)
+                                #endif
+                            } else {
+                                Section {
+                                    ForEach(section.songs) { row($0) }
+                                }
+                            }
+                        }
+                        // An empty list has its own empty state with the same button.
+                        if let list = activeSingleList, showsAddSongsRow, !filteredSongs.isEmpty {
+                            Section { addSongsRow(list) }
+                        }
+                    }
+                }
+                .listStyle(.plain)
+                #if os(iOS)
+                .listSectionSpacing(0)
+                .listSectionIndexVisibility(showsIndex ? .visible : .hidden)
+                .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
+                #endif
+                .overlay {
+                    if filteredSongs.isEmpty {
+                        filteredEmptyState
+                    }
+                }
+                .animation(.snappy, value: order)
+                .animation(.snappy, value: isGrouped)
+                .animation(.snappy, value: filter)
+                .animation(.snappy, value: layout)
+                .animation(.snappy, value: collapsed.ids)
+            }
         }
     }
 
@@ -803,9 +832,9 @@ struct SavedSongsView: View {
 
     private var addSongButton: some View {
         Button {
-            chooseSong()
+            onFindSong()
         } label: {
-            Label("Add Song", systemImage: "music.note.list")
+            Label("Find a Song", systemImage: "magnifyingglass")
         }
         .buttonStyle(CallToActionButtonStyle())
         .disabled(!controller.canUseMusic)
@@ -900,13 +929,35 @@ struct SavedSongsView: View {
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func conditionalSearchable(_ active: Bool, text: Binding<String>) -> some View {
-        if active {
-            searchable(text: text, prompt: "Search saved songs")
+/// Saved's own search, or, beside the floating card, the picker's: always
+/// there, with its scopes, and its stack and pick handed down from outside.
+private struct SavedSearch: ViewModifier {
+    let navigator: PickerNavigator?
+    let isAvailable: Bool
+    let request: Int
+    @Binding var text: String
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        if let navigator {
+            content
+                .onChange(of: request) { isPresented = true }
+                // Cancel goes back to Saved, so nothing pushed is left over it.
+                .onChange(of: isPresented) {
+                    if !isPresented { navigator.path.removeAll() }
+                }
+                .searchable(
+                    text: Binding(get: { navigator.searchTerm }, set: { navigator.searchTerm = $0 }),
+                    isPresented: $isPresented,
+                    prompt: "Saved, your library and Apple Music"
+                )
+                .searchScopes(Binding(get: { navigator.scope }, set: { navigator.scope = $0 })) {
+                    ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
+                }
+        } else if isAvailable {
+            content.searchable(text: $text, prompt: "Search saved songs")
         } else {
-            self
+            content
         }
     }
 }

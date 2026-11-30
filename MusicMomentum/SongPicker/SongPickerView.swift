@@ -10,6 +10,8 @@ import MusicKit
 import SwiftData
 import SwiftUI
 
+/// The picker as a sheet: adding to Saved or a list everywhere, and the
+/// Mac's Change Song. On iOS choosing what to practise is the Search tab.
 struct SongPickerView: View {
     /// A Mac sheet says what it will do: "Open" from Change Song, "Add" from
     /// the sidebar's +. iOS picks on tap and shows neither button.
@@ -18,10 +20,7 @@ struct SongPickerView: View {
     let onSelect: (Song) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var picked = PickedSong()
     @State private var navigator = PickerNavigator()
-
-    @State private var searchTerm = ""
 
     var body: some View {
         #if os(macOS)
@@ -42,7 +41,7 @@ struct SongPickerView: View {
             }
             buttons
         }
-        .modifier(pickerEnvironment)
+        .pickerEnvironment(navigator)
         .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 600)
         #else
         NavigationStack(path: $navigator.path) {
@@ -54,31 +53,14 @@ struct SongPickerView: View {
                         Button(role: .close) { dismiss() }
                     }
                 }
-                .searchable(text: $searchTerm, prompt: "Saved, your library and Apple Music")
+                .searchable(text: $navigator.searchTerm, prompt: "Saved, your library and Apple Music")
         }
-        .modifier(pickerEnvironment)
+        .pickerEnvironment(navigator)
         #endif
     }
 
-    private var pickerEnvironment: PickerEnvironment {
-        PickerEnvironment(picked: picked, navigator: navigator, searchTerm: searchTerm)
-    }
-
-    private var isSearching: Bool {
-        !searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     private var content: some View {
-        Group {
-            if isSearching {
-                SongSearchResults(term: searchTerm) { choose($0) }
-            } else {
-                LibraryBrowseView { choose($0) }
-            }
-        }
-        .navigationDestination(for: LibraryPage.self) { page in
-            LibraryPageView(page: page) { choose($0) }
-        }
+        SongPickerContent(navigator: navigator) { choose($0) }
     }
 
     private func choose(_ song: Song) {
@@ -91,7 +73,7 @@ struct SongPickerView: View {
         VStack(spacing: 10) {
             Text(title)
                 .font(.headline)
-            SearchField(text: $searchTerm, prompt: "Saved, your library and Apple Music")
+            SearchField(text: $navigator.searchTerm, prompt: "Saved, your library and Apple Music")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -104,10 +86,10 @@ struct SongPickerView: View {
             Button("Cancel", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
             Button(confirmTitle) {
-                if let song = picked.song { choose(song) }
+                if let song = navigator.picked.song { choose(song) }
             }
             .keyboardShortcut(.defaultAction)
-            .disabled(picked.song == nil)
+            .disabled(navigator.picked.song == nil)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -156,31 +138,6 @@ private struct PickerPageBar: View {
     }
 }
 #endif
-
-private struct PickerEnvironment: ViewModifier {
-    let picked: PickedSong
-    let navigator: PickerNavigator
-    let searchTerm: String
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.pickedSong, picked)
-            .environment(\.pickerNavigator, navigator)
-            // On the Mac the field is outside the stack, so typing from a
-            // page drilled into left it on top of the results.
-            .onChange(of: searchTerm) {
-                picked.clear()
-                navigator.path.removeAll()
-            }
-            .alert(
-                navigator.failure ?? "",
-                isPresented: Binding(
-                    get: { navigator.failure != nil },
-                    set: { if !$0 { navigator.failure = nil } }
-                )
-            ) {}
-    }
-}
 
 // MARK: - Previews
 

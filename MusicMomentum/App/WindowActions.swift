@@ -12,6 +12,7 @@ struct WindowActions {
     var canPickSong = false
     /// A song picker is up; its search field is for typing.
     var isSheetOpen = false
+    /// On iOS, Find Song: the Search tab, or the search beside the card.
     var changeSong: @MainActor () -> Void = {}
     var addSong: @MainActor () -> Void = {}
     #if os(macOS)

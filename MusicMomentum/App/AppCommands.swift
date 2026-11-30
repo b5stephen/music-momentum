@@ -56,12 +56,20 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
+            #if os(macOS)
             Button("Change Song\u{2026}") { window?.changeSong() }
                 .keyboardShortcut("o")
                 .disabled(window?.canPickSong != true || isSheetOpen)
             Button("Add Song to Saved\u{2026}") { window?.addSong() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(window?.canPickSong != true || isSheetOpen)
+            #else
+            // Search is where songs are chosen and saved on iOS, so the one
+            // item takes you there.
+            Button("Find Song\u{2026}") { window?.changeSong() }
+                .keyboardShortcut("f")
+                .disabled(window?.canPickSong != true || isSheetOpen)
+            #endif
             Button("New List\u{2026}") { newListAction?.perform() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .disabled(newListAction == nil || isSheetOpen)

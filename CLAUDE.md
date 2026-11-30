@@ -15,7 +15,7 @@ Simulators are slimmed with [simslim](https://github.com/MobAI-App/simslim) prof
 
 ## Layout
 
-`App/` entry point and tab shell · `Model/` SwiftData models · `Music/` everything that talks to MusicKit outside the UI · one folder per screen (`Practice/`, `Saved/`), with a flow only one screen presents nested inside it (`Practice/SongPicker/`). Promote a nested flow when a second screen presents it. No `Components/`, `Utilities/` or `Helpers/` folder until two screens actually share something, and then name the folder for what it holds, not for being shared. Folders are Xcode synchronized groups, so moving a file on disk is the whole job. Tests mirror the source folders. Don't list screens here; the folder is the documentation.
+`App/` entry point and tab shell · `Model/` SwiftData models · `Music/` everything that talks to MusicKit outside the UI · one folder per screen (`Practice/`, `Saved/`), with a flow only one screen presents nested inside it (`SongPicker/` sat in `Practice/` until other screens presented it). Promote a nested flow when a second screen presents it. No `Components/`, `Utilities/` or `Helpers/` folder until two screens actually share something, and then name the folder for what it holds, not for being shared. Folders are Xcode synchronized groups, so moving a file on disk is the whole job. Tests mirror the source folders. Don't list screens here; the folder is the documentation.
 
 ## Rules the code can't enforce
 
