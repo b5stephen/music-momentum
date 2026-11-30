@@ -15,8 +15,8 @@ nonisolated extension Song {
         playParameters.flatMap(PlayParameterIDs.init)?.catalogID
     }
 
-    /// Whether `id` is a library ID, which decides whether the song's album
-    /// and artist are looked up in the library or the catalog.
+    /// Whether `id` is a library ID, whose album and artist would be the
+    /// library's partial ones rather than Apple Music's.
     var isLibraryItem: Bool {
         playParameters.flatMap(PlayParameterIDs.init)?.isLibrary == true || id.rawValue.hasPrefix("i.")
     }

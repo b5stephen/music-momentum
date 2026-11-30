@@ -17,7 +17,7 @@ final class PickerNavigator {
     var failure: String?
 
     func goToAlbum(of song: Song) async {
-        let source = song.source
+        let (song, source) = await browsable(song)
         do {
             let detailed = try await song.with([.albums], preferredSource: source.property)
             guard let album = detailed.albums?.first else {
@@ -32,7 +32,7 @@ final class PickerNavigator {
 
     /// The first artist, as Music's Go to Artist does for a song with several.
     func goToArtist(of song: Song) async {
-        let source = song.source
+        let (song, source) = await browsable(song)
         do {
             let detailed = try await song.with([.artists], preferredSource: source.property)
             guard let artist = detailed.artists?.first else {
@@ -43,6 +43,19 @@ final class PickerNavigator {
         } catch {
             failure = error.localizedDescription
         }
+    }
+
+    /// The Apple Music twin of a library song, so its album page has every
+    /// track and its artist every album, not only what's been added to the
+    /// library. A song imported with no Apple Music match, or a catalog out of
+    /// reach, falls back to the library's own album and artist.
+    private func browsable(_ song: Song) async -> (Song, LibraryPage.Source) {
+        guard song.isLibraryItem else { return (song, .catalog) }
+        if let catalogID = song.catalogID,
+           let twin = try? await SongLookup.catalogItem(id: catalogID) {
+            return (twin, .catalog)
+        }
+        return (song, .library)
     }
 
     /// A library song has no `url`, so its catalog twin's is used; a song
@@ -60,10 +73,6 @@ final class PickerNavigator {
         #endif
         return url
     }
-}
-
-private extension Song {
-    var source: LibraryPage.Source { isLibraryItem ? .library : .catalog }
 }
 
 private extension LibraryPage.Source {
