@@ -49,11 +49,6 @@ struct CatalogArtistPage: View {
                 .listStyle(.plain)
             }
         }
-        .navigationTitle(artist.name)
-        .navigationSubtitle(LibraryPage.Source.catalog.name)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
         .task {
             guard loaded == nil else { return }
             do {

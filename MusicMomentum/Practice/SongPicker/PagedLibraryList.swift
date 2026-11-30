@@ -9,9 +9,6 @@ import SwiftUI
 /// Loads a `MusicItemCollection` a batch at a time, and owns the loading,
 /// empty and failure states, as rows or as a grid of covers.
 struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>: View {
-    let title: String
-    /// `nil` for Played in Music, which is listening history, not a source.
-    var subtitle: String?
     /// Plural, lower case: "Couldn't load your albums".
     let shelf: String
     let emptyTitle: String
@@ -64,11 +61,6 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
                 }
             }
         }
-        .navigationTitle(title)
-        .navigationSubtitle(subtitle ?? "")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
         .task { await loadFirstBatch() }
     }
 
@@ -158,8 +150,6 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
 
 extension PagedLibraryList where Header == EmptyView {
     init(
-        title: String,
-        subtitle: String? = nil,
         shelf: String,
         emptyTitle: String,
         emptyMessage: String,
@@ -169,7 +159,7 @@ extension PagedLibraryList where Header == EmptyView {
         @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.init(
-            title: title, subtitle: subtitle, shelf: shelf,
+            shelf: shelf,
             emptyTitle: emptyTitle, emptyMessage: emptyMessage,
             layout: layout, pages: pages, load: load,
             header: { EmptyView() }, row: row
@@ -211,8 +201,6 @@ private func albumsPreview(
 ) -> some View {
     NavigationStack {
         PagedLibraryList(
-            title: "Albums",
-            subtitle: "Your Library",
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Albums you add to your library on this Apple ID show up here.",

@@ -15,6 +15,29 @@ enum LibraryPage: Hashable {
     case album(Album, Source)
     case playlist(Playlist)
 
+    var title: String {
+        switch self {
+        case .recentlyPlayed: "Played in Music"
+        case .artists: "Artists"
+        case .albums, .artistAlbums: "Albums"
+        case .playlists: "Playlists"
+        case .songs: "Songs"
+        case .artist(let artist, _): artist.name
+        case .album(let album, _): album.title
+        case .playlist(let playlist): playlist.name
+        }
+    }
+
+    /// `nil` for Played in Music, which is listening history, not a source.
+    var source: Source? {
+        switch self {
+        case .recentlyPlayed: nil
+        case .artist(_, let source), .album(_, let source): source
+        case .artistAlbums: .catalog
+        case .artists, .albums, .playlists, .songs, .playlist: .library
+        }
+    }
+
     /// A library artist's albums are the ones in the library, found by
     /// filtering; a catalog artist has top songs and albums of its own.
     enum Source: Hashable {

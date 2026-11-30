@@ -18,8 +18,6 @@ struct AlbumPage: View {
 
     var body: some View {
         PagedLibraryList(
-            title: album.title,
-            subtitle: source.name,
             shelf: "tracks",
             emptyTitle: "No tracks here",
             emptyMessage: "This album has nothing in it to play."
@@ -60,7 +58,8 @@ struct AlbumPage: View {
         var parts: [String] = []
         if let genre = album.genreNames.first(where: { $0 != "Music" }) { parts.append(genre) }
         if let year = album.releaseYear { parts.append(year) }
-        if album.trackCount > 0 { parts.append("\(album.trackCount) \(album.trackCount == 1 ? "song" : "songs")") }
+        // A library album counts the whole album's tracks, not the few added.
+        if source == .catalog, album.trackCount > 0 { parts.append("\(album.trackCount) \(album.trackCount == 1 ? "song" : "songs")") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }

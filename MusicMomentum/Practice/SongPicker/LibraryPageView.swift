@@ -13,6 +13,21 @@ struct LibraryPageView: View {
     let onSelect: (Song) -> Void
 
     var body: some View {
+        content
+            .navigationTitle(page.title)
+            .navigationSubtitle(page.source?.name ?? "")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #else
+            // The picker dialog draws its own bar for a page (`PickerPageBar`).
+            .navigationBarBackButtonHidden()
+            .toolbar(removing: .title)
+            .toolbarVisibility(.hidden, for: .automatic)
+            #endif
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch page {
         case .recentlyPlayed: recentlyPlayedList
         case .artists: artistsList
@@ -31,7 +46,6 @@ struct LibraryPageView: View {
     /// (`affectsListeningHistory`), so this is what was played in Music.
     private var recentlyPlayedList: some View {
         PagedLibraryList(
-            title: "Played in Music",
             shelf: "recently played songs",
             emptyTitle: "Nothing played lately",
             emptyMessage: "Songs you play in Music on this Apple ID show up here.",
@@ -52,8 +66,6 @@ struct LibraryPageView: View {
 
     private var artistsList: some View {
         PagedLibraryList(
-            title: "Artists",
-            subtitle: LibraryPage.Source.library.name,
             shelf: "artists",
             emptyTitle: "No artists yet",
             emptyMessage: "Artists you add to your library on this Apple ID show up here."
@@ -70,8 +82,6 @@ struct LibraryPageView: View {
 
     private func albumsGrid(by artist: Artist) -> some View {
         PagedLibraryList(
-            title: artist.name,
-            subtitle: LibraryPage.Source.library.name,
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Nothing by this artist is in your library on this Apple ID.",
@@ -90,8 +100,6 @@ struct LibraryPageView: View {
 
     private func catalogAlbumsGrid(by artist: Artist) -> some View {
         PagedLibraryList(
-            title: "Albums",
-            subtitle: LibraryPage.Source.catalog.name,
             shelf: "albums",
             emptyTitle: "No albums",
             emptyMessage: "Apple Music has no albums by \(artist.name).",
@@ -105,8 +113,6 @@ struct LibraryPageView: View {
 
     private var albumsGrid: some View {
         PagedLibraryList(
-            title: "Albums",
-            subtitle: LibraryPage.Source.library.name,
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Albums you add to your library on this Apple ID show up here.",
@@ -122,8 +128,6 @@ struct LibraryPageView: View {
 
     private var playlistsList: some View {
         PagedLibraryList(
-            title: "Playlists",
-            subtitle: LibraryPage.Source.library.name,
             shelf: "playlists",
             emptyTitle: "No playlists yet",
             emptyMessage: "Playlists you make or follow on this Apple ID show up here."
@@ -140,8 +144,6 @@ struct LibraryPageView: View {
 
     private var songsList: some View {
         PagedLibraryList(
-            title: "Songs",
-            subtitle: LibraryPage.Source.library.name,
             shelf: "songs",
             emptyTitle: "No songs yet",
             emptyMessage: "Songs you add to your library on this Apple ID show up here."
@@ -160,8 +162,6 @@ struct LibraryPageView: View {
     /// keep their covers.
     private func trackList(of playlist: Playlist) -> some View {
         PagedLibraryList(
-            title: playlist.name,
-            subtitle: LibraryPage.Source.library.name,
             shelf: "tracks",
             emptyTitle: "No tracks here",
             emptyMessage: "This playlist has nothing in it to play."
