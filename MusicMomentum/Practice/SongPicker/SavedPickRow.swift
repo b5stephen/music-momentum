@@ -20,6 +20,15 @@ struct SavedPickRow: View {
     @State private var isMissing = false
 
     var body: some View {
+        row.contextMenu {
+            SongActions { [song] in
+                try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var row: some View {
         let label = SavedPickRowLabel(song: song, showsMarkers: showsMarkers, isLoading: isLoading, isMissing: isMissing)
         #if os(macOS)
         label

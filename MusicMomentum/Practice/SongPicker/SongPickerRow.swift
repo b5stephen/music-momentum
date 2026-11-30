@@ -36,6 +36,11 @@ struct SongPickerRow<Label: View>: View {
     @Environment(\.pickedSong) private var picked
 
     var body: some View {
+        row.contextMenu { SongActions(song: song) }
+    }
+
+    @ViewBuilder
+    private var row: some View {
         #if os(macOS)
         label
             .padding(.vertical, 2)

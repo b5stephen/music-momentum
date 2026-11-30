@@ -22,6 +22,7 @@ struct PlayingInMusicSection: View {
                 Section {
                     Button { onSelect(song) } label: { label(song) }
                         .buttonStyle(.plain)
+                        .contextMenu { SongActions(song: song) }
                 }
             }
         }
