@@ -20,9 +20,8 @@ struct LibraryBrowseView: View {
     ])
     private var saved: [SavedSong]
 
-    /// `nil` while loading. The section is there from the start either way:
-    /// a section inserted above the others once the request landed is the
-    /// kind of change that crashed the Mac's AppKit-backed list.
+    /// `nil` while loading. The section is there from the start either way,
+    /// so the sections below don't jump down when the request lands.
     @State private var recentlyPlayed: [Song]?
     /// The list comes from Apple Music, not the device, so offline it fails
     /// rather than coming back empty, and says so.
@@ -32,64 +31,89 @@ struct LibraryBrowseView: View {
     private static let shelfLimit = 12
 
     var body: some View {
-        List {
-            #if os(iOS)
-            PlayingInMusicSection(onSelect: onSelect)
-            #endif
-
-            Section {
-                Group {
-                    if let recentlyPlayed, recentlyPlayed.isEmpty {
-                        Text(recentlyPlayedFailed
-                             ? "Couldn\u{2019}t reach Apple Music for what you\u{2019}ve played."
-                             : "Songs you play in Music show up here.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 6)
-                    } else {
-                        RecentlyPlayedShelf(songs: recentlyPlayed, onSelect: onSelect)
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-            } header: {
-                NavigationLink(value: LibraryPage.recentlyPlayed) {
-                    HStack(spacing: 4) {
-                        Text("Recently Played")
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
+        #if os(macOS)
+        // Not a List: the whole shelf was one of its rows, so a right-click
+        // anywhere on it selected the row and showed the first card's menu.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                sections
             }
-
-            Section("Browse") {
-                NavigationLink(value: LibraryPage.artists) {
-                    ShelfRow(title: "Artists", systemImage: "music.microphone")
-                }
-                NavigationLink(value: LibraryPage.albums) {
-                    ShelfRow(title: "Albums", systemImage: "square.stack")
-                }
-                NavigationLink(value: LibraryPage.playlists) {
-                    ShelfRow(title: "Playlists", systemImage: "music.note.list")
-                }
-                NavigationLink(value: LibraryPage.songs) {
-                    ShelfRow(title: "Songs", systemImage: "music.note")
-                }
-            }
-
-            if !recent.isEmpty {
-                Section("Practising lately") {
-                    ForEach(recent) { song in
-                        SavedPickRow(song: song, onSelect: onSelect)
-                    }
-                }
-            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
         }
         .task { await loadRecentlyPlayed() }
+        #else
+        List { sections }
+            .task { await loadRecentlyPlayed() }
+        #endif
+    }
+
+    @ViewBuilder
+    private var sections: some View {
+        #if os(iOS)
+        PlayingInMusicSection(onSelect: onSelect)
+        #endif
+
+        Section {
+            Group {
+                if let recentlyPlayed, recentlyPlayed.isEmpty {
+                    Text(recentlyPlayedFailed
+                         ? "Couldn\u{2019}t reach Apple Music for what you\u{2019}ve played."
+                         : "Songs you play in Music show up here.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, Self.shelfInset)
+                        .padding(.vertical, 6)
+                } else {
+                    RecentlyPlayedShelf(songs: recentlyPlayed, onSelect: onSelect)
+                }
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+        } header: {
+            NavigationLink(value: LibraryPage.recentlyPlayed) {
+                SectionTitle("Recently Played", showsChevron: true)
+            }
+            .buttonStyle(.plain)
+        }
+
+        Section {
+            shelfLink("Artists", systemImage: "music.microphone", to: .artists)
+            shelfLink("Albums", systemImage: "square.stack", to: .albums)
+            shelfLink("Playlists", systemImage: "music.note.list", to: .playlists)
+            shelfLink("Songs", systemImage: "music.note", to: .songs)
+        } header: {
+            SectionTitle("Browse")
+        }
+
+        if !recent.isEmpty {
+            Section {
+                ForEach(recent) { song in
+                    SavedPickRow(song: song, onSelect: onSelect)
+                }
+            } header: {
+                SectionTitle("Practising lately")
+            }
+        }
+    }
+
+    #if os(macOS)
+    private static let shelfInset: CGFloat = 6
+    #else
+    private static let shelfInset: CGFloat = 20
+    #endif
+
+    @ViewBuilder
+    private func shelfLink(_ title: String, systemImage: String, to page: LibraryPage) -> some View {
+        let link = NavigationLink(value: page) {
+            ShelfRow(title: title, systemImage: systemImage)
+        }
+        #if os(macOS)
+        link.buttonStyle(.plain)
+        #else
+        link
+        #endif
     }
 
     private var recent: [SavedSong] {
@@ -126,6 +150,8 @@ private struct ShelfRow: View {
     let title: String
     let systemImage: String
 
+    @State private var isHovered = false
+
     var body: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 7)
@@ -138,6 +164,13 @@ private struct ShelfRow: View {
             Text(title)
             Spacer(minLength: 8)
         }
+        #if os(macOS)
+        .padding(.vertical, 4)
+        .padding(.horizontal, 6)
+        .background(.primary.opacity(isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        #endif
         .accessibilityElement(children: .combine)
     }
 }
@@ -173,7 +206,7 @@ private struct RecentlyPlayedShelf: View {
     }
 
     #if os(macOS)
-    private static let inset: CGFloat = 10
+    private static let inset: CGFloat = 6
     #else
     private static let inset: CGFloat = 20
     #endif

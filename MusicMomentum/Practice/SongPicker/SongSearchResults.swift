@@ -230,28 +230,6 @@ struct SongSearchResults: View {
     }
 }
 
-/// A plain list's section header on iOS; on the Mac, where there's no list,
-/// the sidebar's small headings.
-private struct SectionTitle: View {
-    let title: String
-
-    init(_ title: String) { self.title = title }
-
-    var body: some View {
-        #if os(macOS)
-        Text(title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .padding(.leading, 6)
-            .padding(.top, 12)
-            .padding(.bottom, 2)
-            .accessibilityAddTraits(.isHeader)
-        #else
-        Text(title)
-        #endif
-    }
-}
-
 private struct SearchMessage: View {
     enum Kind {
         case noResults(String)
