@@ -971,7 +971,13 @@ private struct SavedSearch: ViewModifier {
                     ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
                 }
         } else if isAvailable {
+            #if os(iOS)
+            // Always a field under the title: in a toolbar, iPadOS shrinks it
+            // to a magnifier right beside the Search tab's own.
+            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search saved songs")
+            #else
             content.searchable(text: $text, prompt: "Search saved songs")
+            #endif
         } else {
             content
         }
