@@ -34,6 +34,7 @@ struct SongPickerRow<Label: View>: View {
     @ViewBuilder var label: Label
 
     @Environment(\.pickedSong) private var picked
+    @State private var isHovered = false
 
     var body: some View {
         row.contextMenu { SongActions(song: song) }
@@ -45,8 +46,9 @@ struct SongPickerRow<Label: View>: View {
         label
             .padding(.vertical, 2)
             .padding(.horizontal, 6)
-            .background(.primary.opacity(picked?.song?.id == song.id ? 0.14 : 0), in: .rect(cornerRadius: 6))
+            .background(.primary.opacity(picked?.song?.id == song.id ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
             .contentShape(.rect)
+            .onHover { isHovered = $0 }
             .onTapGesture(count: 2) { onSelect(song) }
             .simultaneousGesture(TapGesture().onEnded { picked?.song = song; picked?.savedID = nil })
             .accessibilityAddTraits(.isButton)

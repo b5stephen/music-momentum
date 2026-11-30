@@ -172,7 +172,7 @@ struct SongSearchResults: View {
                     ForEach(songs) { song in
                         SongPickerRow(song: song, onSelect: onSelect) {
                             // The album is what tells recordings of one song apart.
-                            SongRow(song: song, showsAlbum: true)
+                            SongRow(song: song, detail: .artistAndAlbum)
                         }
                     }
                 } header: {

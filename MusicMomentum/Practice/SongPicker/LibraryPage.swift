@@ -10,6 +10,8 @@ import MusicKit
 enum LibraryPage: Hashable {
     case recentlyPlayed, artists, albums, playlists, songs
     case artist(Artist, Source)
+    /// All of an Apple Music artist's albums, past the artist page's shelf.
+    case artistAlbums(Artist)
     case album(Album, Source)
     case playlist(Playlist)
 

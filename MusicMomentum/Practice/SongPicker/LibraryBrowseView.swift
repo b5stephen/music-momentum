@@ -241,49 +241,11 @@ private struct RecentlyPlayedCard: View {
     private var isPicked: Bool { picked?.song?.id == song.id }
 
     private var label: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Group {
-                if let artwork = song.artwork {
-                    ArtworkImage(artwork, width: Self.side, height: Self.side)
-                } else {
-                    Rectangle().fill(.quaternary)
-                        .overlay { Image(systemName: "music.note").foregroundStyle(.secondary) }
-                }
-            }
-            .frame(width: Self.side, height: Self.side)
-            // What shows until the cover arrives.
-            .background(.quaternary)
-            .clipShape(.rect(cornerRadius: 8))
-            .overlay {
-                if isPicked {
-                    RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.6), lineWidth: 2)
-                }
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(song.title)
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(1)
-                Text(song.artistName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .frame(width: Self.side, alignment: .leading)
-        }
+        CoverTile(artwork: song.artwork, title: song.title, subtitle: song.artistName, side: Self.side, isPicked: isPicked)
     }
 
     static var placeholder: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(.quaternary)
-                .frame(width: side, height: side)
-            VStack(alignment: .leading, spacing: 4) {
-                Capsule().fill(.quaternary).frame(width: side * 0.8, height: 9)
-                Capsule().fill(.quaternary).frame(width: side * 0.5, height: 9).opacity(0.6)
-            }
-            .padding(.top, 3)
-        }
-        .accessibilityHidden(true)
+        CoverTile.placeholder(side: side)
     }
 
     #if os(macOS)
