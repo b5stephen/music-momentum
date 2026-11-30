@@ -165,7 +165,7 @@ struct LibraryPageView: View {
             // don't appear to skip.
             if case .song(let song) = track {
                 SongPickerRow(song: song, onSelect: onSelect) {
-                    TrackRow(track: track)
+                    SongRow(song: song)
                 }
             } else {
                 Button {} label: {

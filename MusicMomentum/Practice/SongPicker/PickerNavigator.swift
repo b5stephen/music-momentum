@@ -60,10 +60,11 @@ final class PickerNavigator {
 
     /// A library song has no `url`, so its catalog twin's is used; a song
     /// imported into the library with no Apple Music match has none at all.
-    func musicURL(for song: Song) async -> URL? {
+    /// Throws when Apple Music can't be reached, which isn't the same answer.
+    func musicURL(for song: Song) async throws -> URL? {
         var url = song.url
         if url == nil, let catalogID = song.catalogID {
-            url = try? await SongLookup.catalogItem(id: catalogID)?.url
+            url = try await SongLookup.catalogItem(id: catalogID)?.url
         }
         #if os(macOS)
         // An https link opens the browser on the Mac; this scheme opens Music.

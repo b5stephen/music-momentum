@@ -65,6 +65,7 @@ struct PlayingInMusicSection: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            SavedSpeed(song: song)
             Text("Practise")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.accentText)

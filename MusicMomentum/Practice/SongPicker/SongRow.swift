@@ -31,7 +31,8 @@ struct SongRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            SavedSpeed(song: song)
         }
         .contentShape(Rectangle())
     }

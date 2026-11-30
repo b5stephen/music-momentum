@@ -41,10 +41,14 @@ struct SongActions: View {
 
     private func openInMusic(_ navigator: PickerNavigator) async {
         guard let song = await resolve() else { return }
-        if let url = await navigator.musicURL(for: song) {
-            openURL(url)
-        } else {
-            navigator.failure = "\u{201C}\(song.title)\u{201D} isn't in Apple Music, so Music can't open it."
+        do {
+            if let url = try await navigator.musicURL(for: song) {
+                openURL(url)
+            } else {
+                navigator.failure = "\u{201C}\(song.title)\u{201D} isn't in Apple Music, so Music can't open it."
+            }
+        } catch {
+            navigator.failure = error.localizedDescription
         }
     }
 }

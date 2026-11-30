@@ -24,6 +24,9 @@ struct LibraryBrowseView: View {
     /// a section inserted above the others once the request landed is the
     /// kind of change that crashed the Mac's AppKit-backed list.
     @State private var recentlyPlayed: [Song]?
+    /// The list comes from Apple Music, not the device, so offline it fails
+    /// rather than coming back empty, and says so.
+    @State private var recentlyPlayedFailed = false
 
     private static let recentLimit = 3
     private static let shelfLimit = 12
@@ -37,7 +40,9 @@ struct LibraryBrowseView: View {
             Section {
                 Group {
                     if let recentlyPlayed, recentlyPlayed.isEmpty {
-                        Text("Songs you play in Music show up here.")
+                        Text(recentlyPlayedFailed
+                             ? "Couldn\u{2019}t reach Apple Music for what you\u{2019}ve played."
+                             : "Songs you play in Music show up here.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 20)
@@ -97,7 +102,13 @@ struct LibraryBrowseView: View {
         guard recentlyPlayed == nil else { return }
         var request = MusicRecentlyPlayedRequest<Song>()
         request.limit = Self.shelfLimit
-        let songs = (try? await request.response().items).map(Array.init) ?? []
+        let songs: [Song]
+        do {
+            songs = Array(try await request.response().items)
+        } catch {
+            songs = []
+            recentlyPlayedFailed = true
+        }
         // Cards fade in over their placeholders; the one-line empty state
         // swaps in at once, as a cross-fade from the taller cards smeared.
         if songs.isEmpty {

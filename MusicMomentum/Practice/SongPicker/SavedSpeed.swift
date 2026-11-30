@@ -1,0 +1,39 @@
+//
+//  SavedSpeed.swift
+//  MusicMomentum
+//
+
+import MusicKit
+import SwiftData
+import SwiftUI
+
+/// A saved song's speed in coral at the end of a picker row, as Saved's own
+/// rows show it, so a song already being practised stands out wherever it's
+/// found. Nothing for an unsaved song.
+struct SavedSpeed: View {
+    @Query private var matches: [SavedSong]
+
+    init(song: Song) {
+        let songID = song.id.rawValue
+        // `SavedSong.find`'s rule: a library ID saved on another device only
+        // matches through the catalog ID.
+        if let catalogID = song.catalogID {
+            let wanted: String? = catalogID
+            _matches = Query(filter: #Predicate<SavedSong> {
+                $0.songID == songID || $0.songID == catalogID || $0.catalogID == wanted
+            })
+        } else {
+            _matches = Query(filter: #Predicate<SavedSong> { $0.songID == songID })
+        }
+    }
+
+    var body: some View {
+        if let saved = matches.first {
+            Text("\(saved.percent)%")
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.accentText)
+                .accessibilityLabel("Saved at \(saved.percent)%")
+        }
+    }
+}
