@@ -39,6 +39,10 @@ struct SongPickerView: View {
                 // whole dialog floats in the middle of the sheet.
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            // The field is outside the stack, so typing only swapped its
+            // root: a playlist drilled into stayed on top of the results.
+            // A new stack per mode pops back to them.
+            .id(isSearching)
             buttons
         }
         .modifier(PickerEnvironment(picked: picked, target: target, actionTitle: confirmTitle))
@@ -61,12 +65,16 @@ struct SongPickerView: View {
         #endif
     }
 
+    private var isSearching: Bool {
+        !searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     @ViewBuilder
     private var content: some View {
-        if searchTerm.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            LibraryBrowseView { choose($0) }
-        } else {
+        if isSearching {
             SongSearchResults(term: searchTerm) { choose($0) }
+        } else {
+            LibraryBrowseView { choose($0) }
         }
     }
 
