@@ -54,7 +54,7 @@ struct AddSongsToListSheet: View {
         // scheme and the cover's light text.
         .outsideArtworkGround()
         .sheet(isPresented: $showingPicker) {
-            SongPickerView(title: "Add Song to Saved", confirmTitle: "Add") { song in
+            SongPickerView(title: "Add Song to Saved", confirmTitle: "Add", target: nil) { song in
                 pickFromAppleMusic(song)
             }
         }
@@ -81,7 +81,7 @@ struct AddSongsToListSheet: View {
                     }
                 }
                 .sheet(isPresented: $showingPicker) {
-                    SongPickerView(title: "Add Song to Saved", confirmTitle: "Add") { song in
+                    SongPickerView(title: "Add Song to Saved", confirmTitle: "Add", target: nil) { song in
                         pickFromAppleMusic(song)
                     }
                 }

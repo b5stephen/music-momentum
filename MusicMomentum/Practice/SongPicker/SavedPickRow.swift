@@ -18,14 +18,28 @@ struct SavedPickRow: View {
     @Environment(\.pickedSong) private var picked
     @State private var isLoading = false
     @State private var isMissing = false
+    @State private var isHovered = false
 
     var body: some View {
+        HStack(spacing: 4) {
+            pickArea
+            SaveSongButton(saved: song, isRowActive: isHovered || isPicked)
+        }
+        #if os(macOS)
+        .padding(.vertical, 2)
+        .padding(.horizontal, 6)
+        .background(.primary.opacity(isPicked ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
+        .onHover { isHovered = $0 }
+        #endif
+    }
+
+    private var isPicked: Bool { picked?.savedID == song.songID }
+
+    @ViewBuilder
+    private var pickArea: some View {
         let label = SavedPickRowLabel(song: song, showsMarkers: showsMarkers, isLoading: isLoading, isMissing: isMissing)
         #if os(macOS)
         label
-            .padding(.vertical, 2)
-            .padding(.horizontal, 6)
-            .background(.primary.opacity(picked?.savedID == song.songID ? 0.14 : 0), in: .rect(cornerRadius: 6))
             .contentShape(.rect)
             .onTapGesture(count: 2) { open(confirming: true) }
             .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })

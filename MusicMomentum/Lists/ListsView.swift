@@ -291,7 +291,7 @@ struct ListsView: View {
     private var songPickerSheet: some View {
         let targetList = activeList
         let title = targetList.map { "Add Song to \u{201C}\($0.name)\u{201D}" } ?? "Add Song to Saved Songs"
-        return SongPickerView(title: title, confirmTitle: "Add") { song in
+        return SongPickerView(title: title, confirmTitle: "Add", target: SaveTarget(list: targetList)) { song in
             let saved = SavedSong.add(song: song, in: modelContext)
             if let targetList {
                 PracticeList.add([saved], to: targetList, in: modelContext)
