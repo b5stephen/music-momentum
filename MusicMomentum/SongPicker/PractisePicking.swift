@@ -154,10 +154,18 @@ private struct SongCard: View {
             }
 
             VStack(spacing: 0) {
-                SavedListMenu(song: filing.find(), save: filing.save, lists: lists) {
+                let saved = filing.find()
+                let names = lists.filter { saved?.isInList($0) ?? false }.map(\.name)
+                SavedListMenu(song: saved, save: filing.save, lists: lists) {
                     listPrompt = .create()
                 } label: {
-                    CardRow(title: "Add to List", systemImage: "folder.badge.plus", accessory: "chevron.up.chevron.down")
+                    CardRow(
+                        title: "Add to List", systemImage: names.isEmpty ? "folder.badge.plus" : "folder",
+                        accessory: "chevron.up.chevron.down"
+                    ) {
+                        ListNames(names: names)
+                    }
+                    .animation(.default, value: names)
                 }
                 .menuIndicator(.hidden)
                 .buttonStyle(.plain)
@@ -181,7 +189,9 @@ private struct SongCard: View {
         .padding(.top, 26)
         .padding(.bottom, 8)
         .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        // Rounded up: at some heights a fractional measurement fed back
+        // through the detent and the sheet gave up and filled the screen.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
@@ -242,11 +252,13 @@ private struct CardLink: View {
 }
 
 /// Add to List's trailing mark is the pop-up menu's, so it doesn't read as
-/// another row that pushes a page.
-private struct CardRow: View {
+/// another row that pushes a page. Its value is the confirmation that a pick
+/// landed: the menu closes on the tap, so its tick is never seen.
+private struct CardRow<Value: View>: View {
     let title: String
     let systemImage: String
     let accessory: String?
+    @ViewBuilder var value: () -> Value
 
     var body: some View {
         HStack(spacing: 12) {
@@ -254,7 +266,11 @@ private struct CardRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
             Text(title)
-            Spacer(minLength: 0)
+                .layoutPriority(1)
+            Spacer(minLength: 8)
+            value()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             if let accessory {
                 Image(systemName: accessory)
                     .font(.footnote.weight(.semibold))
@@ -266,40 +282,72 @@ private struct CardRow: View {
     }
 }
 
+extension CardRow where Value == EmptyView {
+    init(title: String, systemImage: String, accessory: String?) {
+        self.init(title: title, systemImage: systemImage, accessory: accessory) { EmptyView() }
+    }
+}
+
+/// Never wraps, so the card keeps its height: two names fall back to a
+/// count when they don't fit, and one long name is cut short.
+private struct ListNames: View {
+    let names: [String]
+
+    var body: some View {
+        switch names.count {
+        case 0:
+            EmptyView()
+        case 1:
+            Text(names[0])
+        case 2:
+            ViewThatFits(in: .horizontal) {
+                Text(names.joined(separator: ", "))
+                Text("2 Lists")
+            }
+        default:
+            Text("\(names.count) Lists")
+        }
+    }
+}
+
 // MARK: - Previews
 
 #Preview("Ask each time") {
-    let container = try! AppSchema.inMemoryContainer()
-    PracticeList.create(name: "Acoustic", in: container.mainContext)
-    return Color.clear
-        .sheet(isPresented: .constant(true)) {
-            SongCard(
-                title: "Infatuation", artistName: "SG Lewis",
-                facts: SongCard.facts(album: "AudioLust & HigherLove", duration: 218),
-                songID: "1", isSaved: false, practise: {}, saveAndPractise: {},
-                filing: .init(
-                    find: { SavedSong.find(songID: "1", in: container.mainContext) },
-                    save: {
-                        SavedSong.save(songID: "1", title: "Infatuation", artistName: "SG Lewis", artworkData: nil, speed: 1, in: container.mainContext)
-                    }
-                ),
-                browse: .init(album: {}, artist: {}, music: {})
-            )
-        }
-        .modelContainer(container)
+    cardPreview(isSaved: false, inLists: [])
 }
 
-#Preview("Ask each time, saved") {
+#Preview("In one list") {
+    cardPreview(isSaved: true, inLists: ["Blues"])
+}
+
+#Preview("In two lists") {
+    cardPreview(isSaved: true, inLists: ["Acoustic", "Blues"])
+}
+
+#Preview("In three lists") {
+    cardPreview(isSaved: true, inLists: ["Acoustic", "Blues", "Warm-ups"])
+}
+
+@MainActor
+private func cardPreview(isSaved: Bool, inLists: [String]) -> some View {
     let container = try! AppSchema.inMemoryContainer()
-    let saved = SavedSong.save(songID: "1", title: "Little Wing", artistName: "Jimi Hendrix", artworkData: nil, speed: 1, in: container.mainContext)
-    PracticeList.add([saved], to: PracticeList.create(name: "Blues", in: container.mainContext), in: container.mainContext)
+    let context = container.mainContext
+    let save: @MainActor () -> SavedSong = {
+        SavedSong.find(songID: "1", in: context)
+            ?? SavedSong.save(songID: "1", title: "Little Wing", artistName: "Jimi Hendrix", artworkData: nil, speed: 1, in: context)
+    }
+    for name in ["Acoustic", "Blues", "Warm-ups"] {
+        let list = PracticeList.create(name: name, in: context)
+        if inLists.contains(name) { PracticeList.add([save()], to: list, in: context) }
+    }
+    if isSaved { _ = save() }
     return Color.clear
         .sheet(isPresented: .constant(true)) {
             SongCard(
                 title: "Little Wing", artistName: "Jimi Hendrix",
                 facts: SongCard.facts(album: "Axis: Bold as Love", duration: 145),
-                songID: "1", isSaved: true, practise: {}, saveAndPractise: {},
-                filing: .init(find: { saved }, save: { saved }),
+                songID: "1", isSaved: isSaved, practise: {}, saveAndPractise: {},
+                filing: .init(find: { SavedSong.find(songID: "1", in: context) }, save: save),
                 browse: .init(album: {}, artist: {}, music: {})
             )
         }
