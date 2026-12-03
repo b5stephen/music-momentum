@@ -21,7 +21,7 @@ struct SavedPickRow: View {
 
     var body: some View {
         row.contextMenu {
-            SongActions(isSaved: true) { [song] in
+            SongActions(saved: song) { [song] in
                 try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
             }
         }

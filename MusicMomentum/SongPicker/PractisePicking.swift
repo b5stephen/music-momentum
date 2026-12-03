@@ -25,10 +25,21 @@ private struct PractisePicking: ViewModifier {
     @Environment(\.openURL) private var openURL
     @AppStorage(TapChoice.storageKey) private var tapChoice = TapChoice.practise
     @State private var asking: Song?
+    @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
+    private var lists: [PracticeList]
+    @State private var listPrompt: ListPrompt?
+    @State private var savingToNewList: (@MainActor () -> SavedSong)?
 
     func body(content: Content) -> some View {
         content
-            .environment(\.songPick, SongPick(choose: choose, practise: practise, saveAndPractise: saveAndPractise))
+            .environment(\.songPick, SongPick(
+                choose: choose, practise: practise, saveAndPractise: saveAndPractise,
+                lists: lists, newList: { save in savingToNewList = save; listPrompt = .create() }
+            ))
+            .listPrompts($listPrompt) { list, _ in
+                if let save = savingToNewList { PracticeList.add([save()], to: list, in: modelContext) }
+                savingToNewList = nil
+            }
             .sheet(item: $asking) { song in
                 SongCard(
                     title: song.title,
@@ -39,6 +50,10 @@ private struct PractisePicking: ViewModifier {
                     isSaved: SavedSong.find(song: song, in: modelContext) != nil,
                     practise: { asking = nil; practise(song) },
                     saveAndPractise: { asking = nil; saveAndPractise(song) },
+                    filing: .init(
+                        find: { SavedSong.find(song: song, in: modelContext) },
+                        save: { SavedSong.findOrSave(song: song, in: modelContext) }
+                    ),
                     browse: navigator.map { navigator in
                         SongCard.Browse(
                             album: { await navigator.goToAlbum(of: song) },
@@ -71,8 +86,9 @@ private struct PractisePicking: ViewModifier {
     }
 }
 
-/// Ask Each Time's question: the song, its two ways into Practice, and where
-/// it can be browsed from. A saved song has only Practise, which is all
+/// Ask Each Time's question: the song, its two ways into Practice, filing it
+/// in a list (which stays on the card, since filing isn't choosing), and
+/// where it can be browsed from. A saved song has only Practise, which is all
 /// Save & Practise would do for it. Nothing here is coral: two tinted
 /// buttons and three coral links made the card all accent, and the
 /// call-to-action style's padding wrapped Save & Practise onto two lines.
@@ -84,6 +100,13 @@ private struct SongCard: View {
         var music: @MainActor () async -> Void
     }
 
+    /// Looked up on each render: the song is saved the first time it's added
+    /// to a list, and the menu's ticks have to follow.
+    struct Filing {
+        var find: @MainActor () -> SavedSong?
+        var save: @MainActor () -> SavedSong
+    }
+
     let title: String
     let artistName: String
     let facts: String
@@ -92,6 +115,7 @@ private struct SongCard: View {
     let isSaved: Bool
     let practise: () -> Void
     let saveAndPractise: () -> Void
+    let filing: Filing
     /// `nil` outside a picker, where there's no stack to push onto.
     var browse: Browse?
 
@@ -99,6 +123,10 @@ private struct SongCard: View {
     /// Measured, so the sheet fits the card at any text size; a fixed
     /// height cut off Open in Music.
     @State private var height: CGFloat = 330
+    @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
+    private var lists: [PracticeList]
+    @State private var listPrompt: ListPrompt?
+    @Environment(\.modelContext) private var modelContext
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -125,8 +153,16 @@ private struct SongCard: View {
                 }
             }
 
-            if let browse {
-                VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                SavedListMenu(song: filing.find(), save: filing.save, lists: lists) {
+                    listPrompt = .create()
+                } label: {
+                    CardRow(title: "Add to List", systemImage: "folder.badge.plus", accessory: "chevron.up.chevron.down")
+                }
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+                if let browse {
+                    Divider()
                     CardLink(title: "Go to Album", systemImage: "square.stack", chevron: true) {
                         leave(for: browse.album)
                     }
@@ -149,6 +185,9 @@ private struct SongCard: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
+        .listPrompts($listPrompt) { list, _ in
+            PracticeList.add([filing.save()], to: list, in: modelContext)
+        }
     }
 
     static func facts(album: String?, duration: TimeInterval?) -> String {
@@ -196,47 +235,73 @@ private struct CardLink: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24)
-                Text(title)
-                Spacer(minLength: 0)
-                if chevron {
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .padding(.vertical, 12)
-            .contentShape(.rect)
+            CardRow(title: title, systemImage: systemImage, accessory: chevron ? "chevron.forward" : nil)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Add to List's trailing mark is the pop-up menu's, so it doesn't read as
+/// another row that pushes a page.
+private struct CardRow: View {
+    let title: String
+    let systemImage: String
+    let accessory: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .foregroundStyle(.secondary)
+                .frame(width: 24)
+            Text(title)
+            Spacer(minLength: 0)
+            if let accessory {
+                Image(systemName: accessory)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.vertical, 12)
+        .contentShape(.rect)
     }
 }
 
 // MARK: - Previews
 
 #Preview("Ask each time") {
-    Color.clear
+    let container = try! AppSchema.inMemoryContainer()
+    PracticeList.create(name: "Acoustic", in: container.mainContext)
+    return Color.clear
         .sheet(isPresented: .constant(true)) {
             SongCard(
                 title: "Infatuation", artistName: "SG Lewis",
                 facts: SongCard.facts(album: "AudioLust & HigherLove", duration: 218),
                 songID: "1", isSaved: false, practise: {}, saveAndPractise: {},
+                filing: .init(
+                    find: { SavedSong.find(songID: "1", in: container.mainContext) },
+                    save: {
+                        SavedSong.save(songID: "1", title: "Infatuation", artistName: "SG Lewis", artworkData: nil, speed: 1, in: container.mainContext)
+                    }
+                ),
                 browse: .init(album: {}, artist: {}, music: {})
             )
         }
+        .modelContainer(container)
 }
 
 #Preview("Ask each time, saved") {
-    Color.clear
+    let container = try! AppSchema.inMemoryContainer()
+    let saved = SavedSong.save(songID: "1", title: "Little Wing", artistName: "Jimi Hendrix", artworkData: nil, speed: 1, in: container.mainContext)
+    PracticeList.add([saved], to: PracticeList.create(name: "Blues", in: container.mainContext), in: container.mainContext)
+    return Color.clear
         .sheet(isPresented: .constant(true)) {
             SongCard(
                 title: "Little Wing", artistName: "Jimi Hendrix",
                 facts: SongCard.facts(album: "Axis: Bold as Love", duration: 145),
                 songID: "1", isSaved: true, practise: {}, saveAndPractise: {},
+                filing: .init(find: { saved }, save: { saved }),
                 browse: .init(album: {}, artist: {}, music: {})
             )
         }
+        .modelContainer(container)
 }

@@ -171,6 +171,12 @@ extension SavedSong {
         }
     }
 
+    /// For filing a song without practising it, so unlike `add` it leaves
+    /// a saved song's `lastPracticed` alone.
+    static func findOrSave(song: Song, in context: ModelContext) -> SavedSong {
+        find(song: song, in: context) ?? save(song: song, speed: 1.0, in: context)
+    }
+
     static func touch(_ song: SavedSong, in context: ModelContext) {
         song.lastPracticed = .now
         try? context.save()
