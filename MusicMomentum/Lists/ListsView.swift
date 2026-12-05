@@ -101,6 +101,7 @@ struct ListsView: View {
     /// came and went unreliably (the Speed button's cell never reported it),
     /// so a row pieced together from them stuck on or never lit.
     @State private var hoveredRow: PersistentIdentifier?
+    @State private var hoveredSidebarItem: SidebarItem?
     init(
         controller: PlaybackController,
         sampleTrack: PracticeView.Track? = nil,
@@ -232,7 +233,7 @@ struct ListsView: View {
             }
             .sheet(isPresented: $showingSongPicker) { songPickerSheet }
             .sheet(item: $addingSongsToList) { list in
-                AddSongsToListSheet(list: list)
+                AddSongsToListSheet(list: list, controller: controller)
             }
             .sheet(item: $assigning) { batch in
                 AssignListsSheet(songs: batch.songs)
@@ -311,8 +312,11 @@ struct ListsView: View {
     private var sidebar: some View {
         List(selection: $sidebarItem) {
             Section("Library") {
-                sidebarRow("All Songs", icon: "bookmark", count: allSongs.count)
-                    .tag(SidebarItem.all)
+                sidebarRow(
+                    "All Songs", icon: "bookmark", count: allSongs.count, item: .all,
+                    add: .init(help: "Add a song from Apple Music", isEnabled: controller.canUseMusic) { addSong() }
+                )
+                .tag(SidebarItem.all)
                 sidebarRow("Not in a List", icon: "tray", count: unfiledCount)
                     .tag(SidebarItem.unfiled)
                 sidebarRow("Recently Practiced", icon: "clock", count: practicedCount)
@@ -324,7 +328,10 @@ struct ListsView: View {
                     // The row's insets sat outside the drop target, so the
                     // drop highlight only came on with the pointer over the
                     // label. The insets move inside the row's content instead.
-                    sidebarRow(list.name, icon: "folder", count: list.songCount)
+                    sidebarRow(
+                        list.name, icon: "folder", count: list.songCount, item: .list(list.listID),
+                        add: .init(help: "Add Songs to \u{201C}\(list.name)\u{201D}") { addingSongsToList = list }
+                    )
                         .padding(Self.listRowPadding)
                         .contentShape(.rect)
                         .tag(SidebarItem.list(list.listID))
@@ -363,14 +370,53 @@ struct ListsView: View {
         .listStyle(.sidebar)
     }
 
-    private func sidebarRow(_ title: String, icon: String, count: Int) -> some View {
-        HStack {
+    private struct SidebarAdd {
+        let help: String
+        var isEnabled = true
+        let action: () -> Void
+    }
+
+    /// The + shows on the selected row and under the pointer, as the Practice
+    /// sidebar's list headings show theirs: one on every row crowded the
+    /// counts. Always laid out and only faded, so the count never shifts.
+    private func sidebarRow(
+        _ title: String, icon: String, count: Int, item: SidebarItem? = nil, add: SidebarAdd? = nil
+    ) -> some View {
+        HStack(spacing: 4) {
             Label(title, systemImage: icon)
                 .lineLimit(1)
             Spacer()
+            if let add, let item {
+                let isShown = add.isEnabled && (hoveredSidebarItem == item || sidebarItem == item)
+                Button(action: add.action) {
+                    Image(systemName: "plus.circle")
+                        .frame(width: 18)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .opacity(isShown ? 1 : 0)
+                .allowsHitTesting(isShown)
+                .help(add.help)
+                .accessibilityHidden(true)
+            }
             Text("\(count)")
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
+        }
+        .contentShape(.rect)
+        .onHover { inside in
+            guard let item else { return }
+            if inside {
+                hoveredSidebarItem = item
+            } else if hoveredSidebarItem == item {
+                hoveredSidebarItem = nil
+            }
+        }
+        .accessibilityActions {
+            if let add, add.isEnabled {
+                Button(add.help, action: add.action)
+            }
         }
     }
 

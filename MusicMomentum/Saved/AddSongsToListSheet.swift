@@ -12,7 +12,7 @@ import SwiftUI
 /// Picks existing `SavedSong`s to add into a specific `PracticeList`.
 struct AddSongsToListSheet: View {
     let list: PracticeList
-    /// Offers Apple Music for a song not saved yet; the Mac's callers pass none.
+    /// Offers Apple Music for a song not saved yet.
     var controller: PlaybackController?
 
     @Environment(\.dismiss) private var dismiss

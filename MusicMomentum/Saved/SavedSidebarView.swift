@@ -121,8 +121,8 @@ struct SavedSidebarView: View {
                                     .listRowBackground(Color.clear)
                                 if isExpanded(folder) {
                                     ForEach(folder.songs) { row($0, in: folder) }
-                                    if folder.songs.isEmpty, let list = folder.list {
-                                        emptyFolderRow(list)
+                                    if let list = folder.list, !isSearching {
+                                        addSongsRow(list)
                                     }
                                 }
                             }
@@ -141,6 +141,10 @@ struct SavedSidebarView: View {
                                         .padding(.leading, 12)
                                 }
                             }
+                        }
+                        // An empty list has its own empty state with a button.
+                        if let list = activeSingleList, !isSearching, !songs.isEmpty {
+                            Section { addSongsRow(list) }
                         }
                     }
                 }
@@ -185,7 +189,7 @@ struct SavedSidebarView: View {
             }
         }
         .sheet(item: $addingSongsToList) { list in
-            AddSongsToListSheet(list: list)
+            AddSongsToListSheet(list: list, controller: controller)
         }
         .alert(
             "Couldn't open that song",
@@ -464,12 +468,9 @@ struct SavedSidebarView: View {
         }
     }
 
-    private func emptyFolderRow(_ list: PracticeList) -> some View {
-        Button("Add Songs\u{2026}") { addingSongsToList = list }
-            .buttonStyle(.plain)
-            .font(.system(size: 12))
-            .foregroundStyle(.tertiary)
-            .listRowInsets(EdgeInsets(top: 4, leading: 23, bottom: 6, trailing: 8))
+    private func addSongsRow(_ list: PracticeList) -> some View {
+        SidebarAddSongsRow { addingSongsToList = list }
+            .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
     }
@@ -601,6 +602,37 @@ private struct SavedSidebarRow: View {
     }
 }
 
+/// Ends every open list, as on iOS, laid out as a song row: a bare grey
+/// plus in the artwork's column and small grey text at the titles' inset.
+/// Unlike iOS, an empty list's is the same, not a coral tile: in a sidebar
+/// of small quiet rows the tile outweighed everything around it.
+private struct SidebarAddSongsRow: View {
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 36, height: 20)
+                Text("Add Songs\u{2026}")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .background(.primary.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 8))
+            .contentShape(.rect(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+    }
+}
+
 // MARK: - Previews
 
 #Preview("Saved sidebar", traits: .fixedLayout(width: 272, height: 520)) {
@@ -623,6 +655,7 @@ private func previewContainer() -> ModelContainer {
     SavedSong.save(songID: "4", title: "Night Ferry", artistName: "Low Tide Club", artworkData: nil, speed: 0.7, in: context)
     let list = PracticeList.create(name: "Level 1", in: context)
     PracticeList.add([s1, s2], to: list, in: context)
+    PracticeList.create(name: "Level 2", in: context)
     return container
 }
 #endif
