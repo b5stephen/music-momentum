@@ -602,10 +602,11 @@ private struct SavedSidebarRow: View {
     }
 }
 
-/// Ends every open list, as on iOS, laid out as a song row: a bare grey
-/// plus in the artwork's column and small grey text at the titles' inset.
-/// Unlike iOS, an empty list's is the same, not a coral tile: in a sidebar
-/// of small quiet rows the tile outweighed everything around it.
+/// Ends every open list, as on iOS, laid out as a song row: the plus in a
+/// dashed outline of the artwork, so it reads as an empty slot. Unlike iOS,
+/// an empty list's is the same, not a coral tile: in a sidebar of small
+/// quiet rows the tile outweighed everything around it, and a bare plus in
+/// a shorter row looked unanchored.
 private struct SidebarAddSongsRow: View {
     let action: () -> Void
 
@@ -617,14 +618,18 @@ private struct SidebarAddSongsRow: View {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.tertiary)
-                    .frame(width: 36, height: 20)
+                    .frame(width: 36, height: 36)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    }
                 Text("Add Songs\u{2026}")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 3)
+            .padding(.vertical, 6)
             .background(.primary.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 8))
             .contentShape(.rect(cornerRadius: 8))
         }
