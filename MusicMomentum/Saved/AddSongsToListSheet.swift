@@ -50,14 +50,16 @@ struct AddSongsToListSheet: View {
             buttons
         }
         .frame(minWidth: 460, idealWidth: 520, minHeight: 520, idealHeight: 600)
-        // The sidebar's sheet would otherwise take the window ground's dark
-        // scheme and the cover's light text.
-        .outsideArtworkGround()
+        // Inside the reset below: outside it, the picker over this sheet
+        // took the cover's light text onto its white ground.
         .sheet(isPresented: $showingPicker) {
             SongPickerView(title: "Add Song to Saved", confirmTitle: "Add") { song in
                 pickFromAppleMusic(song)
             }
         }
+        // The sidebar's sheet would otherwise take the window ground's dark
+        // scheme and the cover's light text.
+        .outsideArtworkGround()
         .onAppear(perform: seed)
         #else
         NavigationStack {
