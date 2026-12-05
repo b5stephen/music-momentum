@@ -376,33 +376,37 @@ struct ListsView: View {
         let action: () -> Void
     }
 
-    /// The + shows on the selected row and under the pointer, as the Practice
-    /// sidebar's list headings show theirs: one on every row crowded the
-    /// counts. Always laid out and only faded, so the count never shifts.
+    /// The + takes the count's place under the pointer, as Mail's sidebar
+    /// swaps a badge for its controls. Shown beside the count it crowded it,
+    /// and shown on the selected row as well it hid that list's count for as
+    /// long as it was open. Both are always laid out, so nothing shifts.
     private func sidebarRow(
         _ title: String, icon: String, count: Int, item: SidebarItem? = nil, add: SidebarAdd? = nil
     ) -> some View {
-        HStack(spacing: 4) {
+        let showsAdd = add?.isEnabled == true && item != nil && hoveredSidebarItem == item
+        return HStack {
             Label(title, systemImage: icon)
                 .lineLimit(1)
             Spacer()
-            if let add, let item {
-                let isShown = add.isEnabled && (hoveredSidebarItem == item || sidebarItem == item)
-                Button(action: add.action) {
-                    Image(systemName: "plus.circle")
-                        .frame(width: 18)
-                        .contentShape(.rect)
+            ZStack(alignment: .trailing) {
+                Text("\(count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .opacity(showsAdd ? 0 : 1)
+                if let add {
+                    Button(action: add.action) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.body)
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .opacity(showsAdd ? 1 : 0)
+                    .allowsHitTesting(showsAdd)
+                    .help(add.help)
+                    .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .opacity(isShown ? 1 : 0)
-                .allowsHitTesting(isShown)
-                .help(add.help)
-                .accessibilityHidden(true)
             }
-            Text("\(count)")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
         }
         .contentShape(.rect)
         .onHover { inside in
