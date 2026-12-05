@@ -272,55 +272,51 @@ struct SavedSidebarView: View {
         HStack(spacing: 2) {
             Menu {
                 if !showsFolders {
-                    Button {
-                        filter = .all
-                    } label: {
-                        scopeItemLabel("All Songs (\(recentlyChanged.count))", selected: filter == .all)
-                    }
-
-                    if unfiledCount > 0 || filter == .unfiled {
-                        Button {
-                            filter = .unfiled
-                        } label: {
-                            scopeItemLabel("Not in a List (\(unfiledCount))", selected: filter == .unfiled)
+                    // A picker, for the system's checkmark: a checkmark
+                    // Label's icon never showed in the Mac's menu, so
+                    // nothing marked the scope in use.
+                    Picker("Show", selection: $filter) {
+                        Text("All Songs").badge(recentlyChanged.count).tag(ListFilter.all)
+                        if unfiledCount > 0 || filter == .unfiled {
+                            Text("Not in a List").badge(unfiledCount).tag(ListFilter.unfiled)
                         }
-                    }
-
-                    if !lists.isEmpty {
-                        Divider()
-                        ForEach(lists) { list in
-                            Button {
-                                filter = filter.toggling(listID: list.listID, multiSelect: false)
-                            } label: {
-                                scopeItemLabel("\(list.name) (\(list.songCount))", selected: filter.contains(listID: list.listID))
+                        if !lists.isEmpty {
+                            Divider()
+                            ForEach(lists) { list in
+                                Text(list.name)
+                                    .badge(list.songCount)
+                                    .tag(ListFilter.lists(ids: [list.listID], match: filter.matchMode))
                             }
                         }
                     }
-
-                    Divider()
+                    .pickerStyle(.inline)
                 }
+                // Under the list's name, so its items needn't each repeat it.
+                if let list = activeSingleList {
+                    Section(list.name) {
+                        Button { addingSongsToList = list } label: {
+                            Label("Add Songs\u{2026}", systemImage: "plus.circle")
+                        }
+                        Button { listPrompt = .rename(list) } label: {
+                            Label("Rename\u{2026}", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) { listPrompt = .delete(list) } label: {
+                            Label("Delete List", systemImage: "trash")
+                        }
+                    }
+                }
+                Divider()
                 Button { listPrompt = .create() } label: {
                     Label("New List\u{2026}", systemImage: "folder.badge.plus")
-                }
-                if let list = activeSingleList {
-                    Button { addingSongsToList = list } label: {
-                        Label("Add Songs to \u{201C}\(list.name)\u{201D}\u{2026}", systemImage: "plus.circle")
-                    }
-                    Button { listPrompt = .rename(list) } label: {
-                        Label("Rename \u{201C}\(list.name)\u{201D}\u{2026}", systemImage: "pencil")
-                    }
-                    Button(role: .destructive) { listPrompt = .delete(list) } label: {
-                        Label("Delete \u{201C}\(list.name)\u{201D}", systemImage: "trash")
-                    }
                 }
                 if !lists.isEmpty {
                     Divider()
                     Picker("View As", selection: $layout) {
                         ForEach(SavedLayout.allCases) { layout in
-                            Text(layout.title).tag(layout)
+                            Label(layout.title, systemImage: layout.systemImage).tag(layout)
                         }
                     }
-                    .pickerStyle(.inline)
+                    .pickerStyle(.palette)
                 }
             } label: {
                 HStack(spacing: 4) {
@@ -374,15 +370,6 @@ struct SavedSidebarView: View {
             .disabled(!controller.canUseMusic)
             .help("Add a song to Saved without opening it (\u{21E7}\u{2318}N)")
             .accessibilityLabel("Add Song")
-        }
-    }
-
-    @ViewBuilder
-    private func scopeItemLabel(_ title: String, selected: Bool) -> some View {
-        if selected {
-            Label(title, systemImage: "checkmark")
-        } else {
-            Text(title)
         }
     }
 
