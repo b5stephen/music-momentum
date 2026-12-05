@@ -379,7 +379,7 @@ struct ListsView: View {
     /// The + takes the count's place under the pointer, as Mail's sidebar
     /// swaps a badge for its controls. Shown beside the count it crowded it,
     /// and shown on the selected row as well it hid that list's count for as
-    /// long as it was open. Both are always laid out, so nothing shifts.
+    /// long as it was open.
     private func sidebarRow(
         _ title: String, icon: String, count: Int, item: SidebarItem? = nil, add: SidebarAdd? = nil
     ) -> some View {
@@ -388,25 +388,29 @@ struct ListsView: View {
             Label(title, systemImage: icon)
                 .lineLimit(1)
             Spacer()
-            ZStack(alignment: .trailing) {
-                Text("\(count)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .opacity(showsAdd ? 0 : 1)
-                if let add {
-                    Button(action: add.action) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.body)
-                            .contentShape(.circle)
+            // Centred on the count rather than sharing its trailing edge: the
+            // glyph is wider than a digit, so trailing-aligned it seemed to
+            // appear left of the number it replaced.
+            Text("\(count)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .opacity(showsAdd ? 0 : 1)
+                .overlay {
+                    if let add {
+                        Button(action: add.action) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.body)
+                                .fixedSize()
+                                .contentShape(.circle)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .opacity(showsAdd ? 1 : 0)
+                        .allowsHitTesting(showsAdd)
+                        .help(add.help)
+                        .accessibilityHidden(true)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .opacity(showsAdd ? 1 : 0)
-                    .allowsHitTesting(showsAdd)
-                    .help(add.help)
-                    .accessibilityHidden(true)
                 }
-            }
         }
         .contentShape(.rect)
         .onHover { inside in
