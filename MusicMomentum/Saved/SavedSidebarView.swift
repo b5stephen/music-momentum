@@ -311,12 +311,17 @@ struct SavedSidebarView: View {
                 }
                 if !lists.isEmpty {
                     Divider()
+                    // Icon and word: a palette row of the icons alone, the
+                    // nearest a Mac menu gets to iOS's labelled tiles, left
+                    // two glyphs to decode.
                     Picker("View As", selection: $layout) {
                         ForEach(SavedLayout.allCases) { layout in
-                            Label(layout.title, systemImage: layout.systemImage).tag(layout)
+                            Label(layout.title, systemImage: layout.systemImage)
+                                .labelStyle(.titleAndIcon)
+                                .tag(layout)
                         }
                     }
-                    .pickerStyle(.palette)
+                    .pickerStyle(.inline)
                 }
             } label: {
                 HStack(spacing: 4) {
