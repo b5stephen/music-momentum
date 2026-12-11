@@ -811,7 +811,29 @@ struct SavedSongsView: View {
     /// song outweighed the titles.
     @ViewBuilder
     private func menu(for song: SavedSong, in list: PracticeList?) -> some View {
-        Button { practice(song) } label: { Label("Practise", systemImage: "play") }
+        // The ways into Practice, and Add to List, lead as a row, as they
+        // do in Search's menus.
+        #if os(iOS)
+        ControlGroup { menuLead(for: song) }
+        #else
+        menuLead(for: song)
+        #endif
+        Button { editing = song } label: { Label("Change Speed\u{2026}", systemImage: "dial.medium") }
+        Button { openEditor(song) } label: { Label("Add Marker\u{2026}", systemImage: "plus.circle") }
+        if let list {
+            Button {
+                PracticeList.remove([song], from: list, in: modelContext)
+            } label: {
+                Label("Remove from \u{201C}\(list.name)\u{201D}", systemImage: "minus.circle")
+            }
+        }
+        Divider()
+        Button(role: .destructive) { delete(song) } label: { Label("Delete", systemImage: "trash") }
+    }
+
+    @ViewBuilder
+    private func menuLead(for song: SavedSong) -> some View {
+        Button { practice(song) } label: { Label("Practise", systemImage: "guitars") }
         let markers = song.sortedMarkers
         if !markers.isEmpty {
             Menu {
@@ -822,20 +844,9 @@ struct SavedSongsView: View {
                 Label("Practise From", systemImage: "arrow.turn.down.right")
             }
         }
-        Button { editing = song } label: { Label("Change Speed\u{2026}", systemImage: "dial.medium") }
-        Button { openEditor(song) } label: { Label("Add Marker\u{2026}", systemImage: "plus.circle") }
         SavedListMenu(song: song, lists: lists) {
             listPrompt = .create(addingSongs: [song])
         }
-        if let list {
-            Button {
-                PracticeList.remove([song], from: list, in: modelContext)
-            } label: {
-                Label("Remove from \u{201C}\(list.name)\u{201D}", systemImage: "minus.circle")
-            }
-        }
-        Divider()
-        Button(role: .destructive) { delete(song) } label: { Label("Delete", systemImage: "trash") }
     }
 
     // MARK: - Empty
