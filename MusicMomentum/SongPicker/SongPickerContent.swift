@@ -31,6 +31,10 @@ extension EnvironmentValues {
     /// page, so white rows would box the results off from it as they would
     /// Saved's own.
     @Entry var pickerClearsRows = false
+    /// Set by the Search tab, whose pages each show its field: iOS keeps a
+    /// root's field off the pages pushed from it and brings the tab bar
+    /// back, so searching from an album meant going back first.
+    @Entry var pickerPageSearchPrompt: String?
 }
 
 extension View {
@@ -44,6 +48,7 @@ extension View {
         navigationDestination(for: LibraryPage.self) { page in
             LibraryPageView(page: page, onSelect: onSelect)
                 .modifier(PickerPageBackground())
+                .modifier(PickerPageSearch(onSelect: onSelect))
         }
     }
 
@@ -58,6 +63,8 @@ extension View {
 private struct PickerEnvironment: ViewModifier {
     let navigator: PickerNavigator
 
+    @Environment(\.pickerPageSearchPrompt) private var pageSearchPrompt
+
     func body(content: Content) -> some View {
         content
             .environment(\.pickedSong, navigator.picked)
@@ -66,7 +73,8 @@ private struct PickerEnvironment: ViewModifier {
             // page drilled into left it on top of the results.
             .onChange(of: navigator.searchTerm) {
                 navigator.picked.clear()
-                navigator.path.removeAll()
+                // The Search tab's pages search in place instead.
+                if pageSearchPrompt == nil { navigator.path.removeAll() }
             }
             .alert(
                 navigator.failure ?? "",
@@ -83,6 +91,58 @@ private struct PickerRows: ViewModifier {
 
     func body(content: Content) -> some View {
         content.listRowBackground(clears ? Color.clear : nil)
+    }
+}
+
+/// A pushed page's field searches from where it is: the results cover the
+/// page rather than popping it, since iOS won't pop a page whose search is
+/// active, and clearing the search leaves the album or artist in place for
+/// the next track. The field sits under the title, pinned: at the bottom
+/// as a bottom-bar item it slid under the tab bar, and hiding the tab bar
+/// to make room left the Search page without its field on the way back.
+private struct PickerPageSearch: ViewModifier {
+    let onSelect: (Song) -> Void
+
+    @Environment(\.pickerPageSearchPrompt) private var prompt
+    @Environment(\.pickerNavigator) private var navigator
+    @State private var isPresented = false
+    /// Whether the search was started on this page, so an album opened
+    /// from its results shows the album, and Back finds the results again.
+    @State private var searchedHere = false
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if let prompt, let navigator {
+            @Bindable var navigator = navigator
+            content
+                .overlay {
+                    if searchedHere && navigator.isSearching {
+                        SongSearchResults(term: navigator.searchTerm, savedOnly: navigator.scope == .saved, onSelect: onSelect)
+                            .background(Color.systemBackground)
+                    }
+                }
+                .searchable(
+                    text: $navigator.searchTerm, isPresented: $isPresented,
+                    placement: .navigationBarDrawer(displayMode: .always), prompt: prompt
+                )
+                .onChange(of: isPresented) { updateSearchedHere(navigator) }
+                .onChange(of: navigator.isSearching) { updateSearchedHere(navigator) }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    /// Kept while the field is focused, so clearing it with ⓧ and typing
+    /// again still shows the results; forgotten once it's dismissed empty.
+    private func updateSearchedHere(_ navigator: PickerNavigator) {
+        if isPresented {
+            searchedHere = true
+        } else if !navigator.isSearching {
+            searchedHere = false
+        }
     }
 }
 

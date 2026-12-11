@@ -16,6 +16,8 @@ struct SearchTab: View {
     let controller: PlaybackController
     let onPractise: () -> Void
 
+    static let prompt = "Saved, your library and Apple Music"
+
     var body: some View {
         NavigationStack(path: $navigator.path) {
             Group {
@@ -26,13 +28,19 @@ struct SearchTab: View {
                 }
             }
             .navigationTitle("Search")
-            .searchable(text: $navigator.searchTerm, prompt: "Saved, your library and Apple Music")
+            // iOS 27 moved the search tab into the tab bar and its field up here,
+            // hidden until a pull; iOS 26 keeps it at the bottom either way.
+            .searchable(
+                text: $navigator.searchTerm,
+                placement: .navigationBarDrawer(displayMode: .always), prompt: Self.prompt
+            )
             .searchScopes($navigator.scope) {
                 ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
             }
         }
         .practisePicking(controller: controller, onPractise: onPractise)
         .pickerEnvironment(navigator)
+        .environment(\.pickerPageSearchPrompt, Self.prompt)
         // The sheet asked when it opened; the tab asks when it's first shown.
         .task { _ = await controller.requestAuthorizationIfNeeded() }
     }
