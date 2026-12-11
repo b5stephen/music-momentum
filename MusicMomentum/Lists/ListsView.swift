@@ -319,7 +319,7 @@ struct ListsView: View {
                 .tag(SidebarItem.all)
                 sidebarRow("Not in a List", icon: "tray", count: unfiledCount)
                     .tag(SidebarItem.unfiled)
-                sidebarRow("Recently Practiced", icon: "clock", count: practicedCount)
+                sidebarRow("Recently Practised", icon: "clock", count: practicedCount)
                     .tag(SidebarItem.practiced)
             }
 
@@ -476,7 +476,7 @@ struct ListsView: View {
                     }
                     .width(min: 95, ideal: 120)
 
-                    TableColumn("Last Practiced", sortUsing: TableSort(field: .practiced)) { item in
+                    TableColumn("Last Practised", sortUsing: TableSort(field: .practiced)) { item in
                         practicedCell(item.song)
                     }
                     .width(min: 105, ideal: 130)
@@ -843,7 +843,7 @@ struct ListsView: View {
         switch sidebarItem ?? .all {
         case .all: "All Saved Songs"
         case .unfiled: "Not in a List"
-        case .practiced: "Recently Practiced"
+        case .practiced: "Recently Practised"
         case let .list(id): lists.first { $0.listID == id }?.name ?? "Saved Songs"
         }
     }
@@ -916,7 +916,7 @@ struct ListsView: View {
             // A newer pick's row owns the spinner by now.
             defer { if loadingID == song.songID { loadingID = nil } }
             guard await controller.requestAuthorizationIfNeeded() else {
-                lookupError = "Allow Apple Music access in System Settings to practice this song."
+                lookupError = "Allow Apple Music access in System Settings to practise this song."
                 return
             }
             do {
@@ -1055,7 +1055,7 @@ private struct SpeedPopover: View {
         .modelContainer(container)
 }
 
-#Preview("Recently Practiced", traits: .fixedLayout(width: 980, height: 640)) {
+#Preview("Recently Practised", traits: .fixedLayout(width: 980, height: 640)) {
     let container = try! AppSchema.inMemoryContainer()
     let context = container.mainContext
     let played: [(String, String, Double)] = [

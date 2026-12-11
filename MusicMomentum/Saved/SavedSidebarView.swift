@@ -489,7 +489,7 @@ struct SavedSidebarView: View {
 
     @ViewBuilder
     private func contextMenu(for song: SavedSong, in list: PracticeList?) -> some View {
-        Button { practice(song) } label: { Label("Practice", systemImage: "play") }
+        Button { practice(song) } label: { Label("Practise", systemImage: "play") }
         let markers = song.sortedMarkers
         if !markers.isEmpty {
             Menu {
@@ -497,7 +497,7 @@ struct SavedSidebarView: View {
                     Button(marker.name) { practice(song, jumpingTo: marker) }
                 }
             } label: {
-                Label("Practice From", systemImage: "arrow.turn.down.right")
+                Label("Practise From", systemImage: "arrow.turn.down.right")
             }
         }
         SavedListMenu(song: song, lists: lists) {
@@ -525,7 +525,7 @@ struct SavedSidebarView: View {
             // A newer pick's row owns the spinner by now.
             defer { if loadingID == song.songID { loadingID = nil } }
             guard await controller.requestAuthorizationIfNeeded() else {
-                lookupError = "Allow Apple Music access in System Settings to practice this song."
+                lookupError = "Allow Apple Music access in System Settings to practise this song."
                 return
             }
             do {

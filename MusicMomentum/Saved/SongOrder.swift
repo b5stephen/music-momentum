@@ -16,7 +16,7 @@ enum SongOrder: String, CaseIterable, Identifiable {
         switch self {
         case .title: "Title"
         case .artist: "Artist"
-        case .practiced: "Last Practiced"
+        case .practiced: "Last Practised"
         }
     }
 

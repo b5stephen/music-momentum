@@ -557,7 +557,7 @@ struct SavedSongsView: View {
             ContentUnavailableView {
                 Label("No songs in \(list.name)", systemImage: "folder")
             } description: {
-                Text("Add songs from Saved or Apple Music to practice here.")
+                Text("Add songs from Saved or Apple Music to practise here.")
             } actions: {
                 Button {
                     addingSongsToList = list
@@ -811,7 +811,7 @@ struct SavedSongsView: View {
     /// song outweighed the titles.
     @ViewBuilder
     private func menu(for song: SavedSong, in list: PracticeList?) -> some View {
-        Button { practice(song) } label: { Label("Practice", systemImage: "play") }
+        Button { practice(song) } label: { Label("Practise", systemImage: "play") }
         let markers = song.sortedMarkers
         if !markers.isEmpty {
             Menu {
@@ -819,7 +819,7 @@ struct SavedSongsView: View {
                     Button(marker.name) { practice(song, jumpingTo: marker) }
                 }
             } label: {
-                Label("Practice From", systemImage: "arrow.turn.down.right")
+                Label("Practise From", systemImage: "arrow.turn.down.right")
             }
         }
         Button { editing = song } label: { Label("Change Speed\u{2026}", systemImage: "dial.medium") }
@@ -845,7 +845,7 @@ struct SavedSongsView: View {
     }
 
     private var emptyDescription: some View {
-        Text("Save a song to practice it again at the speed you left it.")
+        Text("Save a song to practise it again at the speed you left it.")
     }
 
     private var addSongButton: some View {
@@ -880,7 +880,7 @@ struct SavedSongsView: View {
             defer { clearLoading(song) }
             // May be the first thing the user does after a reinstall.
             guard await controller.requestAuthorizationIfNeeded() else {
-                lookupError = "Allow Apple Music access in Settings to practice this song."
+                lookupError = "Allow Apple Music access in Settings to practise this song."
                 return
             }
             do {
