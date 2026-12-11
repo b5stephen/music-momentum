@@ -19,6 +19,7 @@ struct SavedListMenu<MenuLabel: View>: View {
     @ViewBuilder let label: () -> MenuLabel
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.listToast) private var toast
 
     var body: some View {
         Menu {
@@ -27,8 +28,10 @@ struct SavedListMenu<MenuLabel: View>: View {
                 Button {
                     if let song, included {
                         PracticeList.remove([song], from: list, in: modelContext)
+                        toast?.show(ListToast.removed(from: list))
                     } else {
                         PracticeList.add([save()], to: list, in: modelContext)
+                        toast?.show(ListToast.added(to: list))
                     }
                 } label: {
                     if included {

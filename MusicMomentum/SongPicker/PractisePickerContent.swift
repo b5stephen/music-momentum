@@ -15,6 +15,6 @@ struct PractisePickerContent: View {
     @Environment(\.songPick) private var pick
 
     var body: some View {
-        SongPickerContent(navigator: navigator) { pick?.choose($0) }
+        SongPickerContent(navigator: navigator) { pick?.practise($0) }
     }
 }

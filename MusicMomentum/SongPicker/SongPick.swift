@@ -7,11 +7,9 @@ import MusicKit
 import SwiftUI
 
 /// How a pick reaches Practice where a tap practises (the Search tab, and
-/// Saved's search beside the floating card): `choose` is the tap, which
-/// follows the person's `TapChoice`, and a row's context menu offers the two
-/// actions outright, and Add to List.
+/// Saved's search beside the floating card): the tap is `practise`, and a
+/// row's menu adds Save & Practise and Add to List.
 struct SongPick {
-    var choose: @MainActor (Song) -> Void
     var practise: @MainActor (Song) -> Void
     var saveAndPractise: @MainActor (Song) -> Void
     var lists: [PracticeList] = []

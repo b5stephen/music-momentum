@@ -7,11 +7,11 @@ import MusicKit
 import SwiftData
 import SwiftUI
 
-/// A song row's context menu in the picker: browse from it to its album or
-/// artist, or leave for Music. In the Search tab it also offers Practise and
-/// Save & Practise, whichever the tap is set to, so the other is a long press
-/// away, beside Add to List; in a sheet, choosing stays the row's tap and the
-/// sheet's Open or Add.
+/// A song row's menu in the picker (its long press, and its `…` on iPhone
+/// and iPad): browse from it to its album or artist, or leave for Music. In
+/// the Search tab it opens on a row of Practise, Save & Practise and Add to
+/// List, as Music's menus open on their row of actions; in a sheet, choosing
+/// stays the row's tap and the sheet's Open or Add.
 struct SongActions: View {
     /// A saved song's `Song` is looked up only once an item is picked.
     let resolve: @MainActor () async -> Song?
@@ -37,23 +37,12 @@ struct SongActions: View {
 
     var body: some View {
         if let pick {
-            Button("Practise", systemImage: "guitars") {
-                Task { if let song = await resolve() { pick.practise(song) } }
-            }
-            if saved == nil {
-                Button("Save & Practise", systemImage: "bookmark") {
-                    Task { if let song = await resolve() { pick.saveAndPractise(song) } }
-                }
-            }
-            if let save = saveForList {
-                SavedListMenu(
-                    song: saved ?? song.flatMap { SavedSong.find(song: $0, in: modelContext) },
-                    save: save, lists: pick.lists
-                ) {
-                    pick.newList(save)
-                }
-            }
+            #if os(iOS)
+            ControlGroup { pickActions(pick) }
+            #else
+            pickActions(pick)
             Divider()
+            #endif
         }
         if let navigator {
             Button("Go to Album", systemImage: "square.stack") {
@@ -65,6 +54,25 @@ struct SongActions: View {
             Divider()
             Button("Open in Music", systemImage: "arrow.up.forward.app") {
                 Task { await openInMusic(navigator) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pickActions(_ pick: SongPick) -> some View {
+        // A search result can be a song that's already saved.
+        let saved = saved ?? song.flatMap { SavedSong.find(song: $0, in: modelContext) }
+        Button("Practise", systemImage: "guitars") {
+            Task { if let song = await resolve() { pick.practise(song) } }
+        }
+        if saved == nil {
+            Button("Save & Practise", systemImage: "bookmark") {
+                Task { if let song = await resolve() { pick.saveAndPractise(song) } }
+            }
+        }
+        if let save = saveForList {
+            SavedListMenu(song: saved, save: save, lists: pick.lists) {
+                pick.newList(save)
             }
         }
     }

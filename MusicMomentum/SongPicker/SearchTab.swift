@@ -26,9 +26,6 @@ struct SearchTab: View {
                 }
             }
             .navigationTitle("Search")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { TapChoiceMenu() }
-            }
             .searchable(text: $navigator.searchTerm, prompt: "Saved, your library and Apple Music")
             .searchScopes($navigator.scope) {
                 ForEach(PickerScope.allCases) { Text($0.title).tag($0) }

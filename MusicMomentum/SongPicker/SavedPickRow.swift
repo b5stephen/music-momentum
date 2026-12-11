@@ -16,14 +16,22 @@ struct SavedPickRow: View {
     let onSelect: (Song) -> Void
 
     @Environment(\.pickedSong) private var picked
+    @Environment(\.songPick) private var pick
     @State private var isLoading = false
     @State private var isMissing = false
 
     var body: some View {
-        row.contextMenu {
-            SongActions(saved: song) { [song] in
-                try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
-            }
+        #if os(macOS)
+        row.contextMenu { actions }
+        #else
+        row
+            .contextMenu { actions } preview: { SongPreviewCard(saved: song) }
+        #endif
+    }
+
+    private var actions: SongActions {
+        SongActions(saved: song) { [song] in
+            try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
         }
     }
 
@@ -40,12 +48,17 @@ struct SavedPickRow: View {
             .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })
             .accessibilityAddTraits(.isButton)
         #else
-        Button {
-            open(confirming: true)
-        } label: {
-            label
+        HStack(spacing: 4) {
+            Button {
+                open(confirming: true)
+            } label: {
+                label
+            }
+            .buttonStyle(.plain)
+            if pick != nil {
+                RowMenuButton { actions }
+            }
         }
-        .buttonStyle(.plain)
         #endif
     }
 

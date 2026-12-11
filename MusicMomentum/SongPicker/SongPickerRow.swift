@@ -5,6 +5,7 @@
 
 import MusicKit
 import Observation
+import SwiftData
 import SwiftUI
 
 /// The song a Mac picker has highlighted but not yet confirmed. A Mac sheet
@@ -34,10 +35,32 @@ struct SongPickerRow<Label: View>: View {
     @ViewBuilder var label: Label
 
     @Environment(\.pickedSong) private var picked
+    @Environment(\.songPick) private var pick
+    @Environment(\.pickerNavigator) private var navigator
+    @Environment(\.modelContext) private var modelContext
     @State private var isHovered = false
 
     var body: some View {
+        #if os(macOS)
         row.contextMenu { SongActions(song: song) }
+        #else
+        row
+            .contextMenu {
+                SongActions(song: song)
+            } preview: {
+                SongPreviewCard(song: song)
+            }
+            .swipeActions(edge: .leading) {
+                // Saves without leaving the results, for queueing up an
+                // album's tracks; the row's speed appearing says it landed.
+                if pick != nil, SavedSong.find(song: song, in: modelContext) == nil {
+                    Button("Save", systemImage: "bookmark") {
+                        _ = SavedSong.findOrSave(song: song, in: modelContext)
+                    }
+                    .tint(.accentColor)
+                }
+            }
+        #endif
     }
 
     @ViewBuilder
@@ -54,12 +77,32 @@ struct SongPickerRow<Label: View>: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { picked?.song = song }
         #else
-        Button {
-            onSelect(song)
-        } label: {
-            label
+        HStack(spacing: 4) {
+            Button {
+                onSelect(song)
+            } label: {
+                label
+            }
+            .buttonStyle(.plain)
+            .accessibilityActions { accessibilityActions }
+            // Only where a tap practises: a sheet's rows pick for its Add.
+            if pick != nil {
+                RowMenuButton { SongActions(song: song) }
+            }
         }
-        .buttonStyle(.plain)
         #endif
     }
+
+    #if os(iOS)
+    @ViewBuilder
+    private var accessibilityActions: some View {
+        if let pick, SavedSong.find(song: song, in: modelContext) == nil {
+            Button("Save & Practise") { pick.saveAndPractise(song) }
+        }
+        if let navigator {
+            Button("Go to Album") { Task { await navigator.goToAlbum(of: song) } }
+            Button("Go to Artist") { Task { await navigator.goToArtist(of: song) } }
+        }
+    }
+    #endif
 }

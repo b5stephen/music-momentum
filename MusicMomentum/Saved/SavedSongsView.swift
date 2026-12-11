@@ -207,6 +207,9 @@ struct SavedSongsView: View {
             .toolbar(isSelecting ? .hidden : .automatic, for: .tabBar)
             #endif
             .toolbar { toolbarContent }
+            #if os(iOS)
+            .listToasts()
+            #endif
             #if DEBUG
             .onShake {
                 if SampleSong.isRequested { showsDebugMenu.toggle() }
@@ -327,7 +330,6 @@ struct SavedSongsView: View {
             ToolbarItem(placement: actionPlacement) {
                 Button("Done") { closePicker() }
             }
-            ToolbarItem(placement: actionPlacement) { TapChoiceMenu() }
         } else if isSelecting {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { endSelection() }
@@ -649,26 +651,33 @@ struct SavedSongsView: View {
     /// under rather than the filter's.
     private func row(_ song: SavedSong, in folder: ListFolder? = nil) -> some View {
         let list = folder == nil ? activeSingleList : folder?.list
-        return SavedSongRow(
-            song: song,
-            isLoading: loadingID == song.songID,
-            isCurrent: isLoaded(song),
-            isPlaying: controller.isPlaying
-        )
-        // Concrete colours for both levels: a selected row turns `.primary`
-        // and `.secondary` white for a highlight these clear rows don't
-        // draw, which left the title invisible. The checkmark says it's
-        // selected.
-        .foregroundStyle(Color.label, Color.secondaryLabel)
-        .contentShape(Rectangle())
-        .onTapGesture { practice(song) }
+        return HStack(spacing: 4) {
+            SavedSongRow(
+                song: song,
+                isLoading: loadingID == song.songID,
+                isCurrent: isLoaded(song),
+                isPlaying: controller.isPlaying
+            )
+            // Concrete colours for both levels: a selected row turns `.primary`
+            // and `.secondary` white for a highlight these clear rows don't
+            // draw, which left the title invisible. The checkmark says it's
+            // selected.
+            .foregroundStyle(Color.label, Color.secondaryLabel)
+            .contentShape(Rectangle())
+            .onTapGesture { practice(song) }
+            .accessibilityAction { practice(song) }
+            .accessibilityAction(named: "Change Speed") { editing = song }
+            .accessibilityAction(named: "Add Marker") { openEditor(song) }
+            #if os(iOS)
+            if !isSelecting {
+                RowMenuButton { menu(for: song, in: list) }
+            }
+            #endif
+        }
         .contextMenu { menu(for: song, in: list) }
         // Selecting, taps fall through to the List so its own checkmarks
         // and two-finger drag pick the rows.
         .allowsHitTesting(!isSelecting)
-        .accessibilityAction { practice(song) }
-        .accessibilityAction(named: "Change Speed") { editing = song }
-        .accessibilityAction(named: "Add Marker") { openEditor(song) }
         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: trailingInset))
         .alignmentGuide(.listRowSeparatorLeading) { _ in SavedSongRow.titleInset - 16 }
         .listRowBackground(Color.clear)
@@ -797,8 +806,9 @@ struct SavedSongsView: View {
         settledCount = filteredSongs.count
     }
 
-    /// Speed and markers live here rather than as chips on the row: a glass
-    /// chip and a Mark button on every song outweighed the titles.
+    /// The row's long press and its `…`. Speed and markers live here rather
+    /// than as chips on the row: a glass chip and a Mark button on every
+    /// song outweighed the titles.
     @ViewBuilder
     private func menu(for song: SavedSong, in list: PracticeList?) -> some View {
         Button { practice(song) } label: { Label("Practice", systemImage: "play") }

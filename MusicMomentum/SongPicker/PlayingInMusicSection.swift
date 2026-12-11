@@ -20,9 +20,16 @@ struct PlayingInMusicSection: View {
         Group {
             if let song {
                 Section {
-                    Button { onSelect(song) } label: { label(song) }
-                        .buttonStyle(.plain)
-                        .contextMenu { SongActions(song: song) }
+                    HStack(spacing: 4) {
+                        Button { onSelect(song) } label: { label(song) }
+                            .buttonStyle(.plain)
+                        RowMenuButton { SongActions(song: song) }
+                    }
+                    .contextMenu {
+                        SongActions(song: song)
+                    } preview: {
+                        SongPreviewCard(song: song)
+                    }
                 }
             }
         }
