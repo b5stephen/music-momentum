@@ -7,7 +7,8 @@
 import SwiftData
 import SwiftUI
 
-/// The iPhone's, and an upright iPad's, way to choose what to practise. Its
+/// The way to choose what to practise on iPhone and iPad, as a tab or beside
+/// the floating card. Its
 /// navigator belongs to `RootTabView`, so after practising track 6 of an
 /// album the tab is still on that album for track 7; the sheet it replaced
 /// lost its place on every swipe.
@@ -15,6 +16,8 @@ struct SearchTab: View {
     @Bindable var navigator: PickerNavigator
     let controller: PlaybackController
     let onPractise: () -> Void
+
+    @Environment(\.besideCardSide) private var besideCardSide
 
     static let prompt = "Saved, your library and Apple Music"
 
@@ -27,22 +30,51 @@ struct SearchTab: View {
                     SearchNoAccess()
                 }
             }
-            .navigationTitle("Search")
-            // iOS 27 moved the search tab into the tab bar and its field up here,
-            // hidden until a pull; iOS 26 keeps it at the bottom either way.
-            .searchable(
-                text: $navigator.searchTerm,
-                placement: .navigationBarDrawer(displayMode: .always), prompt: Self.prompt
-            )
-            .searchScopes($navigator.scope) {
-                ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
-            }
+            .modifier(SearchTabChrome(navigator: navigator, besideCardSide: besideCardSide))
         }
         .practisePicking(controller: controller, onPractise: onPractise)
         .pickerEnvironment(navigator)
         .environment(\.pickerPageSearchPrompt, Self.prompt)
         // The sheet asked when it opened; the tab asks when it's first shown.
         .task { _ = await controller.requestAuthorizationIfNeeded() }
+    }
+}
+
+/// The tab's title and pinned field, or beside the floating card Saved's
+/// layout: no title, the switch leading and the field in the trailing
+/// corner, where Saved's sits, so swapping pages moves nothing in the bar.
+private struct SearchTabChrome: ViewModifier {
+    @Bindable var navigator: PickerNavigator
+    let besideCardSide: Binding<BesideCardSide>?
+
+    func body(content: Content) -> some View {
+        if let besideCardSide {
+            content
+                .navigationTitle("")
+                .navigationBarTitleDisplayMode(.inline)
+                .containerBackground(.clear, for: .navigation)
+                .searchable(text: $navigator.searchTerm, prompt: SearchTab.prompt)
+                .searchScopes($navigator.scope) {
+                    ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        BesideCardSwitch(side: besideCardSide)
+                    }
+                }
+        } else {
+            content
+                .navigationTitle("Search")
+                // iOS 27 moved the search tab into the tab bar and its field up here,
+                // hidden until a pull; iOS 26 keeps it at the bottom either way.
+                .searchable(
+                    text: $navigator.searchTerm,
+                    placement: .navigationBarDrawer(displayMode: .always), prompt: SearchTab.prompt
+                )
+                .searchScopes($navigator.scope) {
+                    ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
+                }
+        }
     }
 }
 

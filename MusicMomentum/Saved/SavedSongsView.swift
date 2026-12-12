@@ -15,12 +15,6 @@ struct SavedSongsView: View {
     /// Stands in for `controller.selectedSong` in previews, since `Song` has
     /// no public initialiser.
     var previewCurrentID: String?
-    /// Beside the floating card, where there's no Search tab, Saved's own
-    /// search becomes it: focused, it browses everything the picker does, and
-    /// typing searches Saved, your library and Apple Music.
-    var pickerNavigator: PickerNavigator?
-    /// Bumped to open that search, for Practice's Choose a Song.
-    var searchRequest = 0
     /// Brings the Search tab forward, where there is one.
     var onFindSong: () -> Void = {}
     /// Brings the practice tab forward.
@@ -48,16 +42,9 @@ struct SavedSongsView: View {
     @State private var filter: ListFilter = .all
     @State private var hasLoadedFilter = false
     @State private var searchTerm = ""
-    @State private var isSearchPresented = false
-    /// Set by focusing the search and cleared only by Done: tied to the
-    /// field instead, scrolling put the keyboard away and took the shelves
-    /// with it, so they could never be browsed.
-    @State private var isPickerShown = false
-    /// The stack's path when it has no picker to push.
-    @State private var savedPath: [LibraryPage] = []
-
-    /// The picker's browsing and results, in place of Saved's songs.
-    private var isPicking: Bool { pickerNavigator != nil && isPickerShown }
+    #if os(iOS)
+    @Environment(\.besideCardSide) private var besideCardSide
+    #endif
 
     /// With no lists there's nothing to fold, so Lists reads as Songs.
     private var showsFolders: Bool { layout == .lists && !lists.isEmpty }
@@ -173,13 +160,8 @@ struct SavedSongsView: View {
         }
     }
 
-    private var path: Binding<[LibraryPage]> {
-        guard let pickerNavigator else { return $savedPath }
-        return Binding(get: { pickerNavigator.path }, set: { pickerNavigator.path = $0 })
-    }
-
     var body: some View {
-        NavigationStack(path: path) {
+        NavigationStack {
             content
             // Beside the card, the stack's own opaque background (and the
             // rows', cleared above) would box the list off from the cover's glow.
@@ -194,12 +176,9 @@ struct SavedSongsView: View {
             .navigationBarTitleDisplayMode(isBesidePractice ? .inline : .automatic)
             #endif
             .modifier(SavedSearch(
-                navigator: pickerNavigator,
                 isAvailable: !recentlyChanged.isEmpty,
-                request: searchRequest,
-                text: $searchTerm,
-                isPresented: $isSearchPresented,
-                isPickerShown: $isPickerShown
+                isBesidePractice: isBesidePractice,
+                text: $searchTerm
             ))
             // The selection bar shares the bottom edge with the tab bar,
             // which drew over its ends; Photos and Mail hide it the same way.
@@ -326,11 +305,7 @@ struct SavedSongsView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        if isPicking {
-            ToolbarItem(placement: actionPlacement) {
-                Button("Done") { closePicker() }
-            }
-        } else if isSelecting {
+        if isSelecting {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { endSelection() }
             }
@@ -349,6 +324,14 @@ struct SavedSongsView: View {
             ToolbarItemGroup(placement: .automatic) { selectionActions }
             #endif
         } else {
+            #if os(iOS)
+            if let besideCardSide {
+                ToolbarItem(placement: actionPlacement) {
+                    BesideCardSwitch(side: besideCardSide)
+                }
+                ToolbarSpacer(.fixed, placement: actionPlacement)
+            }
+            #endif
             // Hidden rather than disabled: a greyed glyph beside Add read
             // as a second, broken add button.
             if !recentlyChanged.isEmpty {
@@ -450,9 +433,7 @@ struct SavedSongsView: View {
     @ViewBuilder
     private var content: some View {
         Group {
-            if isPicking, let pickerNavigator {
-                PractisePickerContent(navigator: pickerNavigator)
-            } else if recentlyChanged.isEmpty, isBesidePractice {
+            if recentlyChanged.isEmpty, isBesidePractice {
                 ContentUnavailableView("No saved songs yet", systemImage: "bookmark")
             } else if recentlyChanged.isEmpty {
                 AroundCrease {
@@ -871,14 +852,6 @@ struct SavedSongsView: View {
 
     // MARK: - Actions
 
-    /// Back to Saved, with nothing pushed or typed left over it.
-    private func closePicker() {
-        isPickerShown = false
-        isSearchPresented = false
-        pickerNavigator?.searchTerm = ""
-        pickerNavigator?.path.removeAll()
-    }
-
     private func chooseSong() {
         Task { showPicker = await controller.requestAuthorizationIfNeeded() }
     }
@@ -966,41 +939,29 @@ struct SavedSongsView: View {
     }
 }
 
-/// Saved's own search, or, beside the floating card, the picker's: always
-/// there, with its scopes, and its stack and pick handed down from outside.
+/// Saved's own search, which filters in place and inside lists.
 private struct SavedSearch: ViewModifier {
-    let navigator: PickerNavigator?
     let isAvailable: Bool
-    let request: Int
+    let isBesidePractice: Bool
     @Binding var text: String
-    @Binding var isPresented: Bool
-    @Binding var isPickerShown: Bool
 
     func body(content: Content) -> some View {
-        if let navigator {
+        if !isAvailable {
             content
-                .onChange(of: request) { isPresented = true }
-                .onChange(of: isPresented) {
-                    if isPresented { isPickerShown = true }
-                }
-                .searchable(
-                    text: Binding(get: { navigator.searchTerm }, set: { navigator.searchTerm = $0 }),
-                    isPresented: $isPresented,
-                    prompt: "Saved, your library and Apple Music"
-                )
-                .searchScopes(Binding(get: { navigator.scope }, set: { navigator.scope = $0 })) {
-                    ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
-                }
-        } else if isAvailable {
+        } else if isBesidePractice {
+            // iPadOS pins it in the toolbar's trailing corner, level with the
+            // switch, sort and ⋯, so the songs start a row higher.
+            content.searchable(text: $text, prompt: "Search saved songs")
+        } else {
             #if os(iOS)
             // Always a field under the title: in a toolbar, iPadOS shrinks it
             // to a magnifier right beside the Search tab's own.
-            content.searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search saved songs")
+            content.searchable(
+                text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search saved songs"
+            )
             #else
             content.searchable(text: $text, prompt: "Search saved songs")
             #endif
-        } else {
-            content
         }
     }
 }

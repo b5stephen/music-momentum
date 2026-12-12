@@ -9,7 +9,7 @@ import SwiftUI
 /// Hands the one `PlaybackController`, which `AppModel` owns, to every
 /// screen; `TabView` keeps the practice tab alive so switching away doesn't
 /// tear down the screen. A wide landscape window drops the tabs and floats
-/// Practice over Saved, whose search stands in for the Search tab; a Mac
+/// Practice over Saved and Search, switched in their toolbars; a Mac
 /// window has Saved as a sidebar instead.
 struct RootTabView: View {
     /// Stands in for a loaded song; see `SampleSong`.
@@ -26,7 +26,6 @@ struct RootTabView: View {
     /// Here rather than in the tab, so the place survives rotating in and out
     /// of the floating layout, which rebuilds both.
     @State private var picker = PickerNavigator()
-    @State private var searchRequest = 0
     #endif
 
     #if os(iOS)
@@ -70,15 +69,10 @@ struct RootTabView: View {
                 FloatingLayout(palette: practicePalette) {
                     PracticeView(controller: controller, previewTrack: sampleTrack, savedIsBeside: true, onFindSong: findSong)
                 } saved: {
-                    SavedSongsView(
-                        controller: controller, isBesidePractice: true, previewCurrentID: sampleTrack?.id,
-                        pickerNavigator: picker, searchRequest: searchRequest
-                    ) {}
-                    // The song loads into the card beside it, and the search
-                    // stays where it is for the next one.
-                    .practisePicking(controller: controller) {}
-                    .pickerEnvironment(picker)
-                    .environment(\.pickerClearsRows, true)
+                    BesideCard(
+                        tab: $tab, picker: picker, controller: controller,
+                        previewCurrentID: sampleTrack?.id, onFindSong: findSong
+                    )
                 }
             } else {
                 tabs
@@ -114,14 +108,9 @@ struct RootTabView: View {
         .environment(\.colorScheme, tab == .practice && practicePalette != nil ? .dark : colorScheme)
     }
 
-    /// Choose a Song, ⌘F and Saved's Find a Song: the Search tab, or beside
-    /// the floating card the search that stands in for it.
+    /// Choose a Song, ⌘F and Saved's Find a Song.
     private func findSong() {
-        if floats {
-            searchRequest += 1
-        } else {
-            tab = .search
-        }
+        tab = .search
     }
 
     /// Landscape, with room for Saved beside the narrowest card and for the
@@ -140,6 +129,37 @@ struct RootTabView: View {
 }
 
 #if os(iOS)
+
+/// Saved or Search beside the floating card, which is already Practice.
+/// Shares the root's tab, so rotating keeps whichever was showing.
+private struct BesideCard: View {
+    @Binding var tab: RootTabView.TabID
+    let picker: PickerNavigator
+    let controller: PlaybackController
+    var previewCurrentID: String?
+    var onFindSong: () -> Void = {}
+
+    private var side: Binding<BesideCardSide> {
+        Binding { tab == .search ? .search : .saved } set: { tab = $0 == .search ? .search : .saved }
+    }
+
+    var body: some View {
+        Group {
+            switch side.wrappedValue {
+            case .saved:
+                SavedSongsView(
+                    controller: controller, isBesidePractice: true,
+                    previewCurrentID: previewCurrentID, onFindSong: onFindSong
+                ) {}
+            case .search:
+                // A pick loads into the card, and the search stays put for the next.
+                SearchTab(navigator: picker, controller: controller) {}
+                    .environment(\.pickerClearsRows, true)
+            }
+        }
+        .environment(\.besideCardSide, side)
+    }
+}
 
 /// Practice as a phone-width card hovering over Saved, which runs the full
 /// width of the window behind it. The cover's colour glows on the page
@@ -330,6 +350,10 @@ private struct PreviewRoot: View {
     floatingPreview(palette: ArtworkPalette(cover: OKLCH(red: 0.88, green: 0.64, blue: 0.05)))
 }
 
+#Preview("Floating, Search", traits: .fixedLayout(width: 1180, height: 820)) {
+    floatingPreview(palette: ArtworkPalette(cover: OKLCH(red: 0.88, green: 0.64, blue: 0.05)), tab: .search)
+}
+
 #Preview("Floating, nothing loaded", traits: .fixedLayout(width: 1376, height: 1032)) {
     floatingPreview(palette: nil)
 }
@@ -366,21 +390,28 @@ private func previewContainer() -> ModelContainer {
 }
 
 @MainActor
-private func floatingPreview(palette: ArtworkPalette?) -> some View {
-    let controller = PlaybackController()
-    controller.playbackRate = 0.75
-    return FloatingLayout(palette: palette) {
-        PracticeView(
-            controller: controller,
-            previewTrack: palette.map { .init(id: "1", title: "Count on Me", artistName: "Bruno Mars", palette: $0) },
-            savedIsBeside: true
-        )
-    } saved: {
-        SavedSongsView(
-            controller: controller, isBesidePractice: true,
-            previewCurrentID: palette.map { _ in "1" }
-        ) {}
+private func floatingPreview(palette: ArtworkPalette?, tab: RootTabView.TabID = .saved) -> some View {
+    FloatingPreview(palette: palette, tab: tab)
+        .modelContainer(previewContainer())
+}
+
+private struct FloatingPreview: View {
+    var palette: ArtworkPalette?
+    @State var tab: RootTabView.TabID
+    @State private var controller = PlaybackController()
+    @State private var picker = PickerNavigator()
+
+    var body: some View {
+        FloatingLayout(palette: palette) {
+            PracticeView(
+                controller: controller,
+                previewTrack: palette.map { .init(id: "1", title: "Count on Me", artistName: "Bruno Mars", palette: $0) },
+                savedIsBeside: true
+            )
+        } saved: {
+            BesideCard(tab: $tab, picker: picker, controller: controller, previewCurrentID: palette.map { _ in "1" })
+        }
+        .onAppear { controller.playbackRate = 0.75 }
     }
-    .modelContainer(previewContainer())
 }
 #endif
