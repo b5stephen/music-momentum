@@ -23,6 +23,9 @@ extension EnvironmentValues {
 /// segmented control was the one grey, solid shape in a bar of glass.
 struct BesideCardSwitch: View {
     @Binding var side: BesideCardSide
+    /// The side already showing was tapped, as a tab is reselected: Search
+    /// goes back to its first page from however deep it is.
+    var onReselect: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 2) {
@@ -36,7 +39,7 @@ struct BesideCardSwitch: View {
     private func segment(_ title: String, _ value: BesideCardSide) -> some View {
         let isSelected = side == value
         return Button {
-            side = value
+            if side == value { onReselect() } else { side = value }
         } label: {
             Text(title)
                 .font(.subheadline.weight(.medium))

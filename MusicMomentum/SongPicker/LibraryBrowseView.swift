@@ -39,13 +39,14 @@ struct LibraryBrowseView: View {
     /// Beside the floating card and on an upright iPad the phone's rows ran
     /// a chevron or a speed the width of the page from its name.
     @State private var isWide = false
-    private static let wideWidth: CGFloat = 600
+    @Environment(\.pickerClearsRows) private var clears
     #endif
 
     var body: some View {
         #if os(macOS)
-        // Not a List: the whole shelf was one of its rows, so a right-click
-        // anywhere on it selected the row and showed the first card's menu.
+        // Not a List, here or on iOS: the whole shelf was one of its rows,
+        // so a right-click anywhere on it selected the row and showed the
+        // first card's menu.
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 2) {
                 sections
@@ -55,14 +56,20 @@ struct LibraryBrowseView: View {
         }
         .modifier(RetriesRecentlyPlayed(load: loadRecentlyPlayed, scenePhase: scenePhase))
         #else
-        List { Group { sections }.pickerRows() }
-            .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideWidth } action: { isWide = $0 }
-            .modifier(RetriesRecentlyPlayed(load: loadRecentlyPlayed, scenePhase: scenePhase))
-            // Beside the card Search stays built while Saved shows, so
-            // switching back isn't an appearance.
-            .onChange(of: besideCardSide?.wrappedValue) { _, side in
-                if side == .search { Task { await loadRecentlyPlayed() } }
-            }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) { sections }
+                .padding(.bottom, 24)
+        }
+        .background {
+            if !clears { Color.systemGroupedBackground.ignoresSafeArea() }
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { isWide = $0 }
+        .modifier(RetriesRecentlyPlayed(load: loadRecentlyPlayed, scenePhase: scenePhase))
+        // Beside the card Search stays built while Saved shows, so
+        // switching back isn't an appearance.
+        .onChange(of: besideCardSide?.wrappedValue) { _, side in
+            if side == .search { Task { await loadRecentlyPlayed() } }
+        }
         #endif
     }
 
@@ -73,69 +80,115 @@ struct LibraryBrowseView: View {
         #endif
 
         if !recentlyPlayedFailed {
-        Section {
-            Group {
+            BrowseSection {
+                NavigationLink(value: LibraryPage.recentlyPlayed) {
+                    SectionTitle("Played in Music", showsChevron: true)
+                }
+                .buttonStyle(.plain)
+            } content: {
                 if let recentlyPlayed, recentlyPlayed.isEmpty {
                     Text("Songs you play in Music show up here.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, Self.shelfInset)
+                        .padding(.horizontal, shelfInset)
                         .padding(.vertical, 6)
                 } else {
-                    RecentlyPlayedShelf(songs: recentlyPlayed, onSelect: onSelect)
+                    RecentlyPlayedShelf(songs: recentlyPlayed, inset: shelfInset, onSelect: onSelect)
                 }
             }
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-        } header: {
-            NavigationLink(value: LibraryPage.recentlyPlayed) {
-                SectionTitle("Played in Music", showsChevron: true)
-            }
-            .buttonStyle(.plain)
-        }
         }
 
-        Section {
+        BrowseSection {
+            SectionTitle("Your Library")
+        } content: {
             if isWideLayout {
                 LibraryTiles(shelves: Self.shelves)
             } else {
-                ForEach(Self.shelves, id: \.page) { shelf in
-                    shelfLink(shelf.title, systemImage: shelf.systemImage, to: shelf.page)
-                }
+                libraryRows
             }
-        } header: {
-            SectionTitle("Your Library")
         }
 
         if !recent.isEmpty {
-            Section {
-                if isWideLayout {
-                    // Two to a row, each keeping its own tap and menu.
-                    ForEach(Array(stride(from: 0, to: recent.count, by: 2)), id: \.self) { start in
-                        HStack(spacing: 28) {
-                            ForEach(recent[start..<min(start + 2, recent.count)]) { song in
-                                SavedPickRow(song: song, onSelect: onSelect)
-                                    .frame(maxWidth: .infinity)
-                            }
-                            if start + 1 == recent.count {
-                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
-                            }
-                        }
-                        // The row's own separator started under the first
-                        // name and ran on through the second column.
-                        .listRowSeparator(.hidden)
-                    }
-                } else {
-                    ForEach(recent) { song in
-                        SavedPickRow(song: song, onSelect: onSelect)
-                    }
-                }
-            } header: {
+            BrowseSection {
                 SectionTitle("Practised Lately")
+            } content: {
+                practisedLately
             }
         }
     }
+
+    @ViewBuilder
+    private var libraryRows: some View {
+        #if os(macOS)
+        ForEach(Self.shelves, id: \.page) { shelf in
+            NavigationLink(value: shelf.page) {
+                ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
+            }
+            .buttonStyle(.plain)
+        }
+        #else
+        BrowseCard {
+            ForEach(Array(Self.shelves.enumerated()), id: \.element.page) { index, shelf in
+                if index > 0 { separator(after: 30) }
+                NavigationLink(value: shelf.page) {
+                    ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
+                        .padding(.horizontal, rowInset)
+                        .padding(.vertical, 7)
+                }
+                .buttonStyle(BrowseRowStyle())
+            }
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var practisedLately: some View {
+        #if os(macOS)
+        ForEach(recent) { song in
+            SavedPickRow(song: song, onSelect: onSelect)
+        }
+        #else
+        BrowseCard {
+            if isWideLayout {
+                // Two to a row, each with its own separator.
+                ForEach(Array(stride(from: 0, to: recent.count, by: 2)), id: \.self) { start in
+                    HStack(alignment: .top, spacing: 28) {
+                        ForEach(recent[start..<min(start + 2, recent.count)]) { song in
+                            VStack(spacing: 0) {
+                                if start > 0 { Divider().padding(.leading, 50) }
+                                savedRow(song)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        if start + 1 == recent.count {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                    .padding(.horizontal, rowInset)
+                }
+            } else {
+                ForEach(Array(recent.enumerated()), id: \.element.id) { index, song in
+                    if index > 0 { separator(after: 38) }
+                    savedRow(song).padding(.horizontal, rowInset)
+                }
+            }
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    private func savedRow(_ song: SavedSong) -> some View {
+        SavedPickRow(song: song, onSelect: onSelect)
+            .padding(.vertical, 9)
+    }
+
+    /// Starts under the name, past the artwork or icon, as a List's does.
+    private func separator(after leading: CGFloat) -> some View {
+        Divider().padding(.leading, rowInset + leading + 12)
+    }
+
+    private var rowInset: CGFloat { BrowseCard.rowInset(clears: clears) }
+    #endif
 
     private var isWideLayout: Bool {
         #if os(iOS)
@@ -158,21 +211,11 @@ struct LibraryBrowseView: View {
         Shelf(title: "Songs", systemImage: "music.note", page: .songs),
     ]
 
-    #if os(macOS)
-    private static let shelfInset: CGFloat = 6
-    #else
-    private static let shelfInset: CGFloat = 20
-    #endif
-
-    @ViewBuilder
-    private func shelfLink(_ title: LocalizedStringKey, systemImage: String, to page: LibraryPage) -> some View {
-        let link = NavigationLink(value: page) {
-            ShelfRow(title: title, systemImage: systemImage)
-        }
+    private var shelfInset: CGFloat {
         #if os(macOS)
-        link.buttonStyle(.plain)
+        6
         #else
-        link
+        BrowseCard.contentInset(clears: clears)
         #endif
     }
 
@@ -226,7 +269,51 @@ private struct RetriesRecentlyPlayed: ViewModifier {
     }
 }
 
-// MARK: - Shelf sizes
+// MARK: - Sections
+
+/// A `Section` on the Mac's page; on iOS, where the page isn't a List
+/// either, a heading over its content as a grouped List draws one.
+private struct BrowseSection<Header: View, Content: View>: View {
+    let header: Header
+    let content: Content
+
+    #if os(iOS)
+    @Environment(\.pickerClearsRows) private var clears
+    #endif
+
+    init(@ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
+        self.header = header()
+        self.content = content()
+    }
+
+    var body: some View {
+        #if os(macOS)
+        Section { content } header: { header }
+        #else
+        VStack(alignment: .leading, spacing: 8) {
+            header
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, BrowseCard.contentInset(clears: clears))
+            content
+        }
+        .padding(.top, 22)
+        #endif
+    }
+}
+
+#if os(iOS)
+/// The highlight a List row shows while it's pressed.
+private struct BrowseRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(.rect)
+            .background(configuration.isPressed ? Color.secondarySystemFill : .clear)
+    }
+}
+#endif
+
+// MARK: - Shelf rows
 
 private struct ShelfRow: View {
     let title: LocalizedStringKey
@@ -245,6 +332,11 @@ private struct ShelfRow: View {
                 }
             Text(title)
             Spacer(minLength: 8)
+            #if os(iOS)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.tertiaryLabel)
+            #endif
         }
         #if os(macOS)
         .padding(.vertical, 4)
@@ -265,10 +357,7 @@ private struct LibraryTiles: View {
 
     @Environment(\.pickerClearsRows) private var clears
     @Environment(\.pickerNavigator) private var navigator
-    private static let inset: CGFloat = 20
 
-    /// Buttons that push, not `NavigationLink`s, which a List gives a
-    /// chevron each, trailing every tile.
     var body: some View {
         HStack(spacing: 12) {
             ForEach(shelves, id: \.page) { shelf in
@@ -281,11 +370,10 @@ private struct LibraryTiles: View {
             }
         }
         // In the tab the tiles are cards of their own on the grouped
-        // ground, edge to edge with the cards below: inside the section's
-        // card they were boxes in a box.
-        .listRowInsets(EdgeInsets(top: 4, leading: clears ? Self.inset : 0, bottom: 8, trailing: clears ? Self.inset : 0))
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
+        // ground, edge to edge with the cards below: inside a card they
+        // were boxes in a box.
+        .padding(.horizontal, clears ? 20 : 16)
+        .padding(.bottom, 4)
     }
 
     private func tile(_ shelf: LibraryBrowseView.Shelf) -> some View {
@@ -328,6 +416,7 @@ private extension View {
 private struct RecentlyPlayedShelf: View {
     /// `nil` while loading, which draws blank cards of the same size.
     let songs: [Song]?
+    let inset: CGFloat
     let onSelect: (Song) -> Void
 
     var body: some View {
@@ -344,18 +433,12 @@ private struct RecentlyPlayedShelf: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, Self.inset)
+            .padding(.horizontal, inset)
             .padding(.vertical, 6)
         }
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
     }
-
-    #if os(macOS)
-    private static let inset: CGFloat = 6
-    #else
-    private static let inset: CGFloat = 20
-    #endif
 }
 
 private struct RecentlyPlayedCard: View {
@@ -406,11 +489,12 @@ private struct RecentlyPlayedCard: View {
 #Preview("Browse root, wide", traits: .fixedLayout(width: 760, height: 900)) {
     let container = try! AppSchema.inMemoryContainer()
     let context = ModelContext(container)
-    for (id, title, artist, speed) in [
+    let songs: [(String, String, String, Double)] = [
         ("1", "Little Wing", "Jimi Hendrix", 0.6), ("2", "Blackbird", "The Beatles", 0.75),
         ("3", "Count on Me", "Bruno Mars", 0.8), ("4", "Wonderwall", "Oasis", 0.9),
         ("5", "Tears in Heaven", "Eric Clapton", 0.7),
-    ] {
+    ]
+    for (id, title, artist, speed) in songs {
         SavedSong.save(songID: id, title: title, artistName: artist, artworkData: nil, speed: speed, in: context)
     }
     return NavigationStack {

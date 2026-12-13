@@ -66,7 +66,7 @@ private struct SearchTabChrome: ViewModifier {
                 .containerBackground(.clear, for: .navigation)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        BesideCardSwitch(side: besideCardSide)
+                        BesideCardSwitch(side: besideCardSide) { navigator.path.removeAll() }
                     }
                 }
         } else {

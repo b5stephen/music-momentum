@@ -137,6 +137,17 @@ private struct PickerPageSearch: ViewModifier {
                     prompt: prompt
                 )
                 .takesSearchFocus($isPresented, isShowing: navigator.path.last == page)
+                .toolbar {
+                    // Beside the card every page in Search keeps the switch
+                    // beside its back button: with only the button, getting
+                    // from an album deep in an artist back to Search or to
+                    // Saved took a tap per page.
+                    if let besideCardSide {
+                        ToolbarItem(placement: .topBarLeading) {
+                            BesideCardSwitch(side: besideCardSide) { navigator.path.removeAll() }
+                        }
+                    }
+                }
                 .onChange(of: isPresented) { updateSearchedHere(navigator) }
                 .onChange(of: navigator.isSearching) { updateSearchedHere(navigator) }
         } else {

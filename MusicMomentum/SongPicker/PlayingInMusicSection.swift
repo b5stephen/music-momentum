@@ -15,22 +15,26 @@ struct PlayingInMusicSection: View {
     let onSelect: (Song) -> Void
 
     @State private var song: Song?
+    @Environment(\.pickerClearsRows) private var clears
 
     var body: some View {
         Group {
             if let song {
-                Section {
+                BrowseCard {
                     HStack(spacing: 4) {
                         Button { onSelect(song) } label: { label(song) }
                             .buttonStyle(.plain)
                         RowMenuButton { SongActions(song: song) }
                     }
+                    .padding(.horizontal, BrowseCard.rowInset(clears: clears))
+                    .padding(.vertical, 10)
                     .contextMenu {
                         SongActions(song: song)
                     } preview: {
                         SongPreviewCard(song: song)
                     }
                 }
+                .padding(.top, 16)
             }
         }
         .onAppear(perform: refresh)
