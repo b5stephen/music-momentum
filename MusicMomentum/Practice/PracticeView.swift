@@ -28,9 +28,11 @@ struct PracticeView: View {
     /// without the screen around them, so Mark, A·B and the lane behave
     /// exactly as they do here. The bar paints the ground.
     var isBar = false
-    /// Choose a Song and ⌘F on iOS, where choosing what to practise is the
-    /// Search tab, or the search beside the floating card, not a sheet.
+    /// Choose a Song on iOS, where choosing what to practise is the Search
+    /// tab, or Search beside the floating card, not a sheet.
     var onFindSong: @MainActor () -> Void = {}
+    /// ⌘F on iOS, which the window decides where to send.
+    var onFocusSearch: @MainActor () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) var modelContext
     @Environment(\.undoManager) private var undoManager
@@ -243,7 +245,8 @@ struct PracticeView: View {
             WindowActions(
                 canPickSong: controller.canUseMusic,
                 isSheetOpen: markerSheet != nil,
-                changeSong: { onFindSong() }
+                changeSong: { onFindSong() },
+                focusSearch: { onFocusSearch() }
             )
         )
         #endif

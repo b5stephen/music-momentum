@@ -26,6 +26,8 @@ struct RootTabView: View {
     /// Here rather than in the tab, so the place survives rotating in and out
     /// of the floating layout, which rebuilds both.
     @State private var picker = PickerNavigator()
+    /// The page whose field ⌘F or Find a Song asked to focus.
+    @State private var searchFocus: TabID?
     #endif
 
     #if os(iOS)
@@ -67,10 +69,13 @@ struct RootTabView: View {
         Group {
             if floats {
                 FloatingLayout(palette: practicePalette) {
-                    PracticeView(controller: controller, previewTrack: sampleTrack, savedIsBeside: true, onFindSong: findSong)
+                    PracticeView(
+                        controller: controller, previewTrack: sampleTrack, savedIsBeside: true,
+                        onFindSong: findSong, onFocusSearch: focusSearch
+                    )
                 } saved: {
                     BesideCard(
-                        tab: $tab, picker: picker, controller: controller,
+                        tab: $tab, searchFocus: $searchFocus, picker: picker, controller: controller,
                         previewCurrentID: sampleTrack?.id, onFindSong: findSong
                     )
                 }
@@ -86,17 +91,19 @@ struct RootTabView: View {
     private var tabs: some View {
         TabView(selection: $tab) {
             Tab("Practice", systemImage: "guitars", value: .practice) {
-                PracticeView(controller: controller, previewTrack: sampleTrack, onFindSong: findSong)
+                PracticeView(controller: controller, previewTrack: sampleTrack, onFindSong: findSong, onFocusSearch: focusSearch)
                     .environment(\.colorScheme, colorScheme)
             }
 
             Tab("Saved", systemImage: "bookmark", value: .saved) {
                 SavedSongsView(controller: controller, previewCurrentID: sampleTrack?.id, onFindSong: findSong) { tab = .practice }
+                    .environment(\.searchFocusRequest, $searchFocus.requests(.saved))
                     .environment(\.colorScheme, colorScheme)
             }
 
             Tab("Search", systemImage: "magnifyingglass", value: .search, role: .search) {
                 SearchTab(navigator: picker, controller: controller) { tab = .practice }
+                    .environment(\.searchFocusRequest, $searchFocus.requests(.search))
                     .environment(\.colorScheme, colorScheme)
             }
         }
@@ -108,9 +115,21 @@ struct RootTabView: View {
         .environment(\.colorScheme, tab == .practice && practicePalette != nil ? .dark : colorScheme)
     }
 
-    /// Choose a Song, ⌘F and Saved's Find a Song.
+    /// Choose a Song and Saved's Find a Song: to Search, ready to type.
     private func findSong() {
         tab = .search
+        searchFocus = .search
+    }
+
+    /// ⌘F: the field on the page showing, which beside the card is Saved's
+    /// or Search's and never switches. Practice has none, so it goes to Search.
+    private func focusSearch() {
+        let showing: TabID = floats ? (tab == .search ? .search : .saved) : tab
+        if showing == .practice {
+            findSong()
+        } else {
+            searchFocus = showing
+        }
     }
 
     /// Landscape, with room for Saved beside the narrowest card and for the
@@ -134,6 +153,7 @@ struct RootTabView: View {
 /// Shares the root's tab, so rotating keeps whichever was showing.
 private struct BesideCard: View {
     @Binding var tab: RootTabView.TabID
+    @Binding var searchFocus: RootTabView.TabID?
     let picker: PickerNavigator
     let controller: PlaybackController
     var previewCurrentID: String?
@@ -143,21 +163,52 @@ private struct BesideCard: View {
         Binding { tab == .search ? .search : .saved } set: { tab = $0 == .search ? .search : .saved }
     }
 
+    /// Search is built the first time it's shown, since it asks for Apple
+    /// Music access as it appears.
+    @State private var hasShownSearch = false
+
     var body: some View {
-        Group {
-            switch side.wrappedValue {
-            case .saved:
-                SavedSongsView(
-                    controller: controller, isBesidePractice: true,
-                    previewCurrentID: previewCurrentID, onFindSong: onFindSong
-                ) {}
-            case .search:
+        let showsSearch = side.wrappedValue == .search
+        ZStack {
+            // Both stay built, so Saved keeps its scroll and search across
+            // a trip to Search, as Search keeps its album.
+            SavedSongsView(
+                controller: controller, isBesidePractice: true,
+                previewCurrentID: previewCurrentID, onFindSong: onFindSong
+            ) {}
+            .environment(\.searchFocusRequest, $searchFocus.requests(.saved))
+            .shown(!showsSearch)
+
+            if hasShownSearch || showsSearch {
                 // A pick loads into the card, and the search stays put for the next.
                 SearchTab(navigator: picker, controller: controller) {}
                     .environment(\.pickerClearsRows, true)
+                    .environment(\.searchFocusRequest, $searchFocus.requests(.search))
+                    .shown(showsSearch)
+                    .onAppear { hasShownSearch = true }
             }
         }
         .environment(\.besideCardSide, side)
+        // The page switched away from stays built, and its field would
+        // keep the keyboard, typing into a page no longer showing.
+        .onChange(of: showsSearch) {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+    }
+}
+
+private extension View {
+    func shown(_ isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0)
+            .allowsHitTesting(isShown)
+            .accessibilityHidden(!isShown)
+    }
+}
+
+private extension Binding where Value == RootTabView.TabID? {
+    /// On while this page is asked to focus its field; turned off by the page.
+    func requests(_ page: RootTabView.TabID) -> Binding<Bool> {
+        Binding<Bool> { wrappedValue == page } set: { if !$0, wrappedValue == page { wrappedValue = nil } }
     }
 }
 
@@ -400,6 +451,7 @@ private struct FloatingPreview: View {
     @State var tab: RootTabView.TabID
     @State private var controller = PlaybackController()
     @State private var picker = PickerNavigator()
+    @State private var searchFocus: RootTabView.TabID?
 
     var body: some View {
         FloatingLayout(palette: palette) {
@@ -409,7 +461,10 @@ private struct FloatingPreview: View {
                 savedIsBeside: true
             )
         } saved: {
-            BesideCard(tab: $tab, picker: picker, controller: controller, previewCurrentID: palette.map { _ in "1" })
+            BesideCard(
+                tab: $tab, searchFocus: $searchFocus, picker: picker, controller: controller,
+                previewCurrentID: palette.map { _ in "1" }
+            )
         }
         .onAppear { controller.playbackRate = 0.75 }
     }

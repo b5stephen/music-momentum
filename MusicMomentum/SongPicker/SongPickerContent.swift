@@ -48,7 +48,7 @@ extension View {
         navigationDestination(for: LibraryPage.self) { page in
             LibraryPageView(page: page, onSelect: onSelect)
                 .modifier(PickerPageBackground())
-                .modifier(PickerPageSearch(onSelect: onSelect))
+                .modifier(PickerPageSearch(page: page, onSelect: onSelect))
         }
     }
 
@@ -97,14 +97,20 @@ private struct PickerRows: ViewModifier {
 /// A pushed page's field searches from where it is: the results cover the
 /// page rather than popping it, since iOS won't pop a page whose search is
 /// active, and clearing the search leaves the album or artist in place for
-/// the next track. The field sits under the title, pinned: at the bottom
-/// as a bottom-bar item it slid under the tab bar, and hiding the tab bar
-/// to make room left the Search page without its field on the way back.
+/// the next track. In the tab the field sits under the title, pinned: at
+/// the bottom as a bottom-bar item it slid under the tab bar, and hiding the
+/// tab bar to make room left the Search page without its field on the way
+/// back. Beside the floating card it keeps the root's corner of the bar.
 private struct PickerPageSearch: ViewModifier {
+    let page: LibraryPage
     let onSelect: (Song) -> Void
 
     @Environment(\.pickerPageSearchPrompt) private var prompt
     @Environment(\.pickerNavigator) private var navigator
+    @Environment(\.pickerClearsRows) private var clears
+    #if os(iOS)
+    @Environment(\.besideCardSide) private var besideCardSide
+    #endif
     @State private var isPresented = false
     /// Whether the search was started on this page, so an album opened
     /// from its results shows the album, and Back finds the results again.
@@ -114,17 +120,23 @@ private struct PickerPageSearch: ViewModifier {
         #if os(iOS)
         if let prompt, let navigator {
             @Bindable var navigator = navigator
+            let covers = searchedHere && navigator.isSearching
             content
+                // Hidden rather than painted over where the glow shows
+                // through, so the page stays put under the results.
+                .opacity(covers && clears ? 0 : 1)
                 .overlay {
-                    if searchedHere && navigator.isSearching {
+                    if covers {
                         SongSearchResults(term: navigator.searchTerm, savedOnly: navigator.scope == .saved, onSelect: onSelect)
-                            .background(Color.systemBackground)
+                            .background(clears ? Color.clear : Color.systemBackground)
                     }
                 }
                 .searchable(
                     text: $navigator.searchTerm, isPresented: $isPresented,
-                    placement: .navigationBarDrawer(displayMode: .always), prompt: prompt
+                    placement: besideCardSide == nil ? .navigationBarDrawer(displayMode: .always) : .automatic,
+                    prompt: prompt
                 )
+                .takesSearchFocus($isPresented, isShowing: navigator.path.last == page)
                 .onChange(of: isPresented) { updateSearchedHere(navigator) }
                 .onChange(of: navigator.isSearching) { updateSearchedHere(navigator) }
         } else {

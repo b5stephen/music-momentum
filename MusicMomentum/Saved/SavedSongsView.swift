@@ -42,6 +42,7 @@ struct SavedSongsView: View {
     @State private var filter: ListFilter = .all
     @State private var hasLoadedFilter = false
     @State private var searchTerm = ""
+    @State private var isSearchPresented = false
     #if os(iOS)
     @Environment(\.besideCardSide) private var besideCardSide
     #endif
@@ -178,8 +179,10 @@ struct SavedSongsView: View {
             .modifier(SavedSearch(
                 isAvailable: !recentlyChanged.isEmpty,
                 isBesidePractice: isBesidePractice,
-                text: $searchTerm
+                text: $searchTerm,
+                isPresented: $isSearchPresented
             ))
+            .takesSearchFocus($isSearchPresented, hasField: !recentlyChanged.isEmpty)
             // The selection bar shares the bottom edge with the tab bar,
             // which drew over its ends; Photos and Mail hide it the same way.
             #if os(iOS)
@@ -944,6 +947,7 @@ private struct SavedSearch: ViewModifier {
     let isAvailable: Bool
     let isBesidePractice: Bool
     @Binding var text: String
+    @Binding var isPresented: Bool
 
     func body(content: Content) -> some View {
         if !isAvailable {
@@ -951,16 +955,16 @@ private struct SavedSearch: ViewModifier {
         } else if isBesidePractice {
             // iPadOS pins it in the toolbar's trailing corner, level with the
             // switch, sort and ⋯, so the songs start a row higher.
-            content.searchable(text: $text, prompt: "Search saved songs")
+            content.searchable(text: $text, isPresented: $isPresented, prompt: "Search saved songs")
         } else {
             #if os(iOS)
             // Always a field under the title: in a toolbar, iPadOS shrinks it
             // to a magnifier right beside the Search tab's own.
             content.searchable(
-                text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search saved songs"
+                text: $text, isPresented: $isPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search saved songs"
             )
             #else
-            content.searchable(text: $text, prompt: "Search saved songs")
+            content.searchable(text: $text, isPresented: $isPresented, prompt: "Search saved songs")
             #endif
         }
     }

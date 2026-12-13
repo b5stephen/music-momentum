@@ -64,11 +64,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(window?.canPickSong != true || isSheetOpen)
             #else
-            // Search is where songs are chosen and saved on iOS, so the one
-            // item takes you there.
-            Button("Find Song\u{2026}") { window?.changeSong() }
+            // Saved's own search needs no Apple Music, and Search explains
+            // what's missing, so it isn't held to `canPickSong`.
+            Button("Find Song\u{2026}") { window?.focusSearch() }
                 .keyboardShortcut("f")
-                .disabled(window?.canPickSong != true || isSheetOpen)
+                .disabled(window == nil || isSheetOpen)
             #endif
             Button("New List\u{2026}") { newListAction?.perform() }
                 .keyboardShortcut("n", modifiers: [.command, .option])

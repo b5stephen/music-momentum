@@ -18,6 +18,7 @@ struct SearchTab: View {
     let onPractise: () -> Void
 
     @Environment(\.besideCardSide) private var besideCardSide
+    @State private var isSearchPresented = false
 
     static let prompt = "Saved, your library and Apple Music"
 
@@ -30,7 +31,9 @@ struct SearchTab: View {
                     SearchNoAccess()
                 }
             }
-            .modifier(SearchTabChrome(navigator: navigator, besideCardSide: besideCardSide))
+            .modifier(SearchTabChrome(navigator: navigator, isPresented: $isSearchPresented, besideCardSide: besideCardSide))
+            // A pushed page has its own field, which takes it there.
+            .takesSearchFocus($isSearchPresented, isShowing: navigator.path.isEmpty)
         }
         .practisePicking(controller: controller, onPractise: onPractise)
         .pickerEnvironment(navigator)
@@ -45,6 +48,7 @@ struct SearchTab: View {
 /// corner, where Saved's sits, so swapping pages moves nothing in the bar.
 private struct SearchTabChrome: ViewModifier {
     @Bindable var navigator: PickerNavigator
+    @Binding var isPresented: Bool
     let besideCardSide: Binding<BesideCardSide>?
 
     func body(content: Content) -> some View {
@@ -53,7 +57,7 @@ private struct SearchTabChrome: ViewModifier {
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .containerBackground(.clear, for: .navigation)
-                .searchable(text: $navigator.searchTerm, prompt: SearchTab.prompt)
+                .searchable(text: $navigator.searchTerm, isPresented: $isPresented, prompt: SearchTab.prompt)
                 .searchScopes($navigator.scope) {
                     ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
                 }
@@ -68,7 +72,7 @@ private struct SearchTabChrome: ViewModifier {
                 // iOS 27 moved the search tab into the tab bar and its field up here,
                 // hidden until a pull; iOS 26 keeps it at the bottom either way.
                 .searchable(
-                    text: $navigator.searchTerm,
+                    text: $navigator.searchTerm, isPresented: $isPresented,
                     placement: .navigationBarDrawer(displayMode: .always), prompt: SearchTab.prompt
                 )
                 .searchScopes($navigator.scope) {
