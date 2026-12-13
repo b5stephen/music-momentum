@@ -28,11 +28,29 @@ struct RootTabView: View {
     @State private var picker = PickerNavigator()
     /// The page whose field ⌘F or Find a Song asked to focus.
     @State private var searchFocus: TabID?
+    @State private var hasChosenLaunchPage = false
+    @Environment(\.modelContext) private var modelContext
     #endif
 
     #if os(iOS)
     enum TabID {
         case practice, saved, search
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .practice: "Practice"
+            case .saved: "Saved"
+            case .search: "Search"
+            }
+        }
+
+        var shortcut: KeyEquivalent {
+            switch self {
+            case .practice: "1"
+            case .saved: "2"
+            case .search: "3"
+            }
+        }
     }
 
     init(
@@ -83,7 +101,11 @@ struct RootTabView: View {
                 tabs
             }
         }
-        .onGeometryChange(for: Bool.self) { Self.floats($0.size, insets: $0.safeAreaInsets) } action: { floats = $0 }
+        .onGeometryChange(for: Bool.self) { Self.floats($0.size, insets: $0.safeAreaInsets) } action: {
+            floats = $0
+            chooseLaunchPage()
+        }
+        .focusedSceneValue(\.pageActions, PageActions(showing: showing, floats: floats) { tab = $0 })
         #endif
     }
 
@@ -115,16 +137,30 @@ struct RootTabView: View {
         .environment(\.colorScheme, tab == .practice && practicePalette != nil ? .dark : colorScheme)
     }
 
+    /// Beside the card an empty Saved has nothing to offer, so the first
+    /// layout there opens on Search instead. Only at launch: Saved emptying
+    /// later shouldn't swap the page under the person.
+    private func chooseLaunchPage() {
+        guard !hasChosenLaunchPage else { return }
+        hasChosenLaunchPage = true
+        guard floats, tab != .search else { return }
+        let saved = (try? modelContext.fetchCount(FetchDescriptor<SavedSong>())) ?? 0
+        if saved == 0 { tab = .search }
+    }
+
     /// Choose a Song and Saved's Find a Song: to Search, ready to type.
     private func findSong() {
         tab = .search
         searchFocus = .search
     }
 
+    /// Beside the card, `tab` keeps Practice when that was the tab last
+    /// chosen, and Saved stands in for it.
+    private var showing: TabID { floats ? (tab == .search ? .search : .saved) : tab }
+
     /// ⌘F: the field on the page showing, which beside the card is Saved's
     /// or Search's and never switches. Practice has none, so it goes to Search.
     private func focusSearch() {
-        let showing: TabID = floats ? (tab == .search ? .search : .saved) : tab
         if showing == .practice {
             findSong()
         } else {

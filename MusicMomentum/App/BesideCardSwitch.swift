@@ -18,22 +18,44 @@ extension EnvironmentValues {
     @Entry var besideCardSide: Binding<BesideCardSide>?
 }
 
+/// Drawn as the list chips beside the card are, inside the toolbar's own
+/// glass: the chosen side a solid fill of the text colour. The system's
+/// segmented control was the one grey, solid shape in a bar of glass.
 struct BesideCardSwitch: View {
     @Binding var side: BesideCardSide
 
     var body: some View {
-        Picker("Show", selection: $side) {
-            Text("Saved").tag(BesideCardSide.saved)
-            Text("Search").tag(BesideCardSide.search)
+        HStack(spacing: 2) {
+            segment("Saved", .saved)
+            segment("Search", .search)
         }
-        .pickerStyle(.segmented)
         .fixedSize()
+        .animation(.snappy(duration: 0.2), value: side)
+    }
+
+    private func segment(_ title: String, _ value: BesideCardSide) -> some View {
+        let isSelected = side == value
+        return Button {
+            side = value
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(isSelected ? Color.systemBackground : Color.label)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(isSelected ? Color.label : Color.clear, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
 #Preview {
     @Previewable @State var side = BesideCardSide.saved
     BesideCardSwitch(side: $side)
+        .padding(6)
+        .glassEffect(in: .capsule)
         .padding()
 }
 #endif

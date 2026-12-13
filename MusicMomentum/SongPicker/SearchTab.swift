@@ -25,59 +25,85 @@ struct SearchTab: View {
     var body: some View {
         NavigationStack(path: $navigator.path) {
             Group {
-                if controller.canUseMusic {
+                if controller.hasMusicAccess {
                     PractisePickerContent(navigator: navigator)
+                } else if controller.isMusicAccessUndecided {
+                    SearchAccessIntro { Task { _ = await controller.requestAuthorizationIfNeeded() } }
                 } else {
                     SearchNoAccess()
                 }
             }
-            .modifier(SearchTabChrome(navigator: navigator, isPresented: $isSearchPresented, besideCardSide: besideCardSide))
+            .modifier(SearchTabChrome(
+                navigator: navigator, isPresented: $isSearchPresented,
+                hasField: controller.hasMusicAccess, besideCardSide: besideCardSide
+            ))
             // A pushed page has its own field, which takes it there.
-            .takesSearchFocus($isSearchPresented, isShowing: navigator.path.isEmpty)
+            .takesSearchFocus(
+                $isSearchPresented, isShowing: navigator.path.isEmpty, hasField: controller.hasMusicAccess
+            )
         }
         .practisePicking(controller: controller, onPractise: onPractise)
         .pickerEnvironment(navigator)
         .environment(\.pickerPageSearchPrompt, Self.prompt)
-        // The sheet asked when it opened; the tab asks when it's first shown.
-        .task { _ = await controller.requestAuthorizationIfNeeded() }
     }
 }
 
 /// The tab's title and pinned field, or beside the floating card Saved's
 /// layout: no title, the switch leading and the field in the trailing
 /// corner, where Saved's sits, so swapping pages moves nothing in the bar.
+/// Without access there's no field: there would be nothing it could find.
 private struct SearchTabChrome: ViewModifier {
     @Bindable var navigator: PickerNavigator
     @Binding var isPresented: Bool
+    let hasField: Bool
     let besideCardSide: Binding<BesideCardSide>?
 
     func body(content: Content) -> some View {
         if let besideCardSide {
-            content
+            searchField(content, placement: .automatic)
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .containerBackground(.clear, for: .navigation)
-                .searchable(text: $navigator.searchTerm, isPresented: $isPresented, prompt: SearchTab.prompt)
-                .searchScopes($navigator.scope) {
-                    ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
-                }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         BesideCardSwitch(side: besideCardSide)
                     }
                 }
         } else {
-            content
+            // iOS 27 moved the search tab into the tab bar and its field up here,
+            // hidden until a pull; iOS 26 keeps it at the bottom either way.
+            searchField(content, placement: .navigationBarDrawer(displayMode: .always))
                 .navigationTitle("Search")
-                // iOS 27 moved the search tab into the tab bar and its field up here,
-                // hidden until a pull; iOS 26 keeps it at the bottom either way.
-                .searchable(
-                    text: $navigator.searchTerm, isPresented: $isPresented,
-                    placement: .navigationBarDrawer(displayMode: .always), prompt: SearchTab.prompt
-                )
+        }
+    }
+
+    @ViewBuilder
+    private func searchField(_ content: Content, placement: SearchFieldPlacement) -> some View {
+        if hasField {
+            content
+                .searchable(text: $navigator.searchTerm, isPresented: $isPresented, placement: placement, prompt: SearchTab.prompt)
                 .searchScopes($navigator.scope) {
                     ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
                 }
+        } else {
+            content
+        }
+    }
+}
+
+/// Before the system prompt, so its question comes with a reason: Search
+/// used to ask as it first appeared, which beside the card meant at launch.
+private struct SearchAccessIntro: View {
+    let onAllow: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Find a song to practise", systemImage: "music.note")
+        } description: {
+            Text("Search your library and Apple Music for any song to slow down and loop. Music Momentum needs your permission to use Apple Music.")
+        } actions: {
+            Button("Allow Apple Music Access", action: onAllow)
+                .buttonStyle(CallToActionButtonStyle())
         }
     }
 }
@@ -133,6 +159,13 @@ private func searchPreviewContainer() -> ModelContainer {
 #Preview("Saved scope") {
     SearchTabPreview(searchTerm: "i", scope: .saved)
         .modelContainer(searchPreviewContainer())
+}
+
+#Preview("Not yet asked") {
+    NavigationStack {
+        SearchAccessIntro {}
+            .navigationTitle("Search")
+    }
 }
 
 #Preview("No access") {

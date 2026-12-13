@@ -23,6 +23,9 @@ struct AppCommands: Commands {
     @FocusedValue(\.windowActions) private var window
     @FocusedValue(\.isSavedSheetOpen) private var isSavedSheetOpen
     @FocusedValue(\.newListAction) private var newListAction
+    #if os(iOS)
+    @FocusedValue(\.pageActions) private var pages
+    #endif
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
@@ -184,6 +187,20 @@ struct AppCommands: Commands {
             }
             .disabled(!canPractise)
         }
+
+        #if os(iOS)
+        CommandGroup(before: .toolbar) {
+            ForEach([RootTabView.TabID.practice, .saved, .search], id: \.self) { page in
+                Toggle(page.title, isOn: Binding(
+                    get: { pages?.showing == page },
+                    set: { _ in pages?.show(page) }
+                ))
+                .keyboardShortcut(page.shortcut)
+                .disabled(pages == nil || isSheetOpen || (page == .practice && pages?.floats == true))
+            }
+            Divider()
+        }
+        #endif
 
         #if os(macOS)
         // Only the Mac's timeline zooms.

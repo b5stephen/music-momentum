@@ -263,6 +263,17 @@ final class PlaybackController {
         return authorizationStatus == .authorized
     }
 
+    /// Search's own content waits for this; until then it says why it
+    /// needs access, and only its button brings the system prompt up.
+    var hasMusicAccess: Bool {
+        #if DEBUG
+        if sampleDuration != nil { return true }
+        #endif
+        return authorizationStatus == .authorized
+    }
+
+    var isMusicAccessUndecided: Bool { authorizationStatus == .notDetermined }
+
     /// Undetermined still counts: tapping the button is what brings the prompt up.
     var canUseMusic: Bool {
         #if DEBUG

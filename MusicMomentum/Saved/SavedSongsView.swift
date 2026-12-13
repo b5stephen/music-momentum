@@ -437,7 +437,17 @@ struct SavedSongsView: View {
     private var content: some View {
         Group {
             if recentlyChanged.isEmpty, isBesidePractice {
-                ContentUnavailableView("No saved songs yet", systemImage: "bookmark")
+                // An empty card offers Choose a Song beside this, so the
+                // button waits for a song to be loaded and that one gone.
+                ContentUnavailableView {
+                    emptyLabel
+                } description: {
+                    emptyDescription
+                } actions: {
+                    if controller.selectedSong != nil || previewCurrentID != nil {
+                        addSongButton
+                    }
+                }
             } else if recentlyChanged.isEmpty {
                 AroundCrease {
                     ContentUnavailableView {
@@ -840,7 +850,7 @@ struct SavedSongsView: View {
     }
 
     private var emptyDescription: some View {
-        Text("Save a song to practise it again at the speed you left it.")
+        Text("Save a song to keep its speed and markers for next time.")
     }
 
     private var addSongButton: some View {
@@ -1139,6 +1149,11 @@ private func previewContainer() -> ModelContainer {
 
 #Preview("Empty") {
     SavedSongsView(controller: PlaybackController()) {}
+        .modelContainer(try! AppSchema.inMemoryContainer())
+}
+
+#Preview("Empty beside a loaded card", traits: .fixedLayout(width: 860, height: 700)) {
+    SavedSongsView(controller: PlaybackController(), isBesidePractice: true, previewCurrentID: "2") {}
         .modelContainer(try! AppSchema.inMemoryContainer())
 }
 
