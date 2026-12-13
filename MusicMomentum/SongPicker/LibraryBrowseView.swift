@@ -448,10 +448,20 @@ private struct RecentlyPlayedCard: View {
     @Environment(\.pickedSong) private var picked
 
     var body: some View {
-        card
-            .contextMenu { SongActions(song: song) }
+        menu
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
+    }
+
+    /// On iOS the long press lifts the same card a song row's does: the
+    /// tile itself lifted with its title cut off at the cover's width.
+    @ViewBuilder
+    private var menu: some View {
+        #if os(macOS)
+        card.contextMenu { SongActions(song: song) }
+        #else
+        card.contextMenu { SongActions(song: song) } preview: { SongPreviewCard(song: song) }
+        #endif
     }
 
     @ViewBuilder
