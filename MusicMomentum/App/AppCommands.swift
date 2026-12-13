@@ -13,8 +13,9 @@ import SwiftUI
 /// Single keys (Space, the arrows, Return, Esc, A, L, M, ⇧M, S, 1-9) are plain menu key equivalents, not
 /// `.onKeyPress`, so they work wherever focus is and Space never presses a
 /// focused button. On the Mac the menu sees a key before a text field does,
-/// so `TextFieldFocus` hands them to a field being edited; UIKit gives a text
-/// field its keys first by itself. The sheets are shut out separately: an
+/// so `TextFieldFocus` hands them to a field being edited; on iOS,
+/// `KeyCommandPriority` stops putting Space and the arrows first while one is.
+/// The sheets are shut out separately: an
 /// item is disabled while one is up.
 ///
 /// Not here, because SwiftUI already supplies it: Show Sidebar (⌃⌘S) in View.
