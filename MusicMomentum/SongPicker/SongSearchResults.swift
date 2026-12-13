@@ -14,8 +14,6 @@ import SwiftUI
 /// in, so a saved song shows its markers and speed rather than a bare twin.
 struct SongSearchResults: View {
     let term: String
-    /// The Saved scope: no library or Apple Music requests at all.
-    var savedOnly = false
     let onSelect: (Song) -> Void
 
     @Query(sort: \SavedSong.title) private var saved: [SavedSong]
@@ -75,13 +73,13 @@ struct SongSearchResults: View {
         Group {
             if hasNothing, case .failed(let reason) = catalog, case .failed = library {
                 SearchMessage(kind: .failed(reason))
-            } else if hasNothing, !isIdle || savedOnly {
-                SearchMessage(kind: .noResults(trimmed, savedOnly: savedOnly))
+            } else if hasNothing, !isIdle {
+                SearchMessage(kind: .noResults(trimmed))
             } else {
                 results
             }
         }
-        .task(id: SearchKey(term: trimmed, savedOnly: savedOnly)) { await search() }
+        .task(id: trimmed) { await search() }
     }
 
     /// A `List` on iOS. On the Mac, sections appearing and filling as the
@@ -187,7 +185,7 @@ struct SongSearchResults: View {
     private func search() async {
         let term = trimmed
         showsAllCatalog = false
-        guard !term.isEmpty, !savedOnly else {
+        guard !term.isEmpty else {
             library = .idle
             catalog = .idle
             return
@@ -232,14 +230,9 @@ struct SongSearchResults: View {
     }
 }
 
-private struct SearchKey: Equatable {
-    let term: String
-    let savedOnly: Bool
-}
-
 private struct SearchMessage: View {
     enum Kind {
-        case noResults(String, savedOnly: Bool)
+        case noResults(String)
         case failed(String)
     }
 
@@ -247,13 +240,11 @@ private struct SearchMessage: View {
 
     var body: some View {
         switch kind {
-        case .noResults(let term, let savedOnly):
+        case .noResults(let term):
             ContentUnavailableView(
                 "No results for \u{201C}\(term)\u{201D}",
                 systemImage: "magnifyingglass",
-                description: Text(savedOnly
-                    ? "No saved song matches. Search All to look in your library and Apple Music too."
-                    : "Nothing in Saved, your library or Apple Music matches. Check the spelling.")
+                description: Text("Nothing in Saved, your library or Apple Music matches. Check the spelling.")
             )
         case .failed(let reason):
             ContentUnavailableView(
@@ -277,16 +268,8 @@ private struct SearchMessage: View {
         .modelContainer(container)
 }
 
-#Preview("Saved only") {
-    let container = try! AppSchema.inMemoryContainer()
-    SavedSong.save(songID: "1", title: "Dreams", artistName: "Fleetwood Mac", artworkData: nil, speed: 0.8, in: container.mainContext)
-    SavedSong.save(songID: "2", title: "Little Wing", artistName: "Jimi Hendrix", artworkData: nil, speed: 0.6, in: container.mainContext)
-    return SongSearchResults(term: "i", savedOnly: true) { _ in }
-        .modelContainer(container)
-}
-
 #Preview("No results") {
-    SearchMessage(kind: .noResults("blakbird", savedOnly: false))
+    SearchMessage(kind: .noResults("blakbird"))
 }
 
 #Preview("Search failed") {

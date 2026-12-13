@@ -53,7 +53,7 @@ struct SongPickerView: View {
                         Button(role: .close) { dismiss() }
                     }
                 }
-                .searchable(text: $navigator.searchTerm, prompt: "Saved, your library and Apple Music")
+                .searchable(text: $navigator.searchTerm, prompt: "Search for a song")
         }
         .pickerEnvironment(navigator)
         #endif
@@ -73,7 +73,7 @@ struct SongPickerView: View {
         VStack(spacing: 10) {
             Text(title)
                 .font(.headline)
-            SearchField(text: $navigator.searchTerm, prompt: "Saved, your library and Apple Music")
+            SearchField(text: $navigator.searchTerm, prompt: "Search for a song")
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)

@@ -17,7 +17,7 @@ struct SongPickerContent: View {
     var body: some View {
         Group {
             if navigator.isSearching {
-                SongSearchResults(term: navigator.searchTerm, savedOnly: navigator.scope == .saved, onSelect: onSelect)
+                SongSearchResults(term: navigator.searchTerm, onSelect: onSelect)
             } else {
                 LibraryBrowseView(onSelect: onSelect)
             }
@@ -127,7 +127,7 @@ private struct PickerPageSearch: ViewModifier {
                 .opacity(covers && clears ? 0 : 1)
                 .overlay {
                     if covers {
-                        SongSearchResults(term: navigator.searchTerm, savedOnly: navigator.scope == .saved, onSelect: onSelect)
+                        SongSearchResults(term: navigator.searchTerm, onSelect: onSelect)
                             .background(clears ? Color.clear : Color.systemBackground)
                     }
                 }

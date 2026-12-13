@@ -16,7 +16,6 @@ import SwiftUI
 final class PickerNavigator {
     var path: [LibraryPage] = []
     var searchTerm = ""
-    var scope = PickerScope.all
     let picked = PickedSong()
     /// What a Go to … or Open in Music couldn't do, for the picker's alert.
     var failure: String?

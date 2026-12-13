@@ -20,7 +20,7 @@ struct SearchTab: View {
     @Environment(\.besideCardSide) private var besideCardSide
     @State private var isSearchPresented = false
 
-    static let prompt = "Saved, your library and Apple Music"
+    static let prompt = "Search for a song"
 
     var body: some View {
         NavigationStack(path: $navigator.path) {
@@ -82,9 +82,6 @@ private struct SearchTabChrome: ViewModifier {
         if hasField {
             content
                 .searchable(text: $navigator.searchTerm, isPresented: $isPresented, placement: placement, prompt: SearchTab.prompt)
-                .searchScopes($navigator.scope) {
-                    ForEach(PickerScope.allCases) { Text($0.title).tag($0) }
-                }
         } else {
             content
         }
@@ -130,7 +127,6 @@ private struct SearchNoAccess: View {
 
 private struct SearchTabPreview: View {
     var searchTerm = ""
-    var scope = PickerScope.all
     @State private var navigator = PickerNavigator()
     @State private var controller = PlaybackController()
 
@@ -138,7 +134,6 @@ private struct SearchTabPreview: View {
         SearchTab(navigator: navigator, controller: controller) {}
             .onAppear {
                 navigator.searchTerm = searchTerm
-                navigator.scope = scope
             }
     }
 }
@@ -156,8 +151,8 @@ private func searchPreviewContainer() -> ModelContainer {
         .modelContainer(searchPreviewContainer())
 }
 
-#Preview("Saved scope") {
-    SearchTabPreview(searchTerm: "i", scope: .saved)
+#Preview("Searching") {
+    SearchTabPreview(searchTerm: "i")
         .modelContainer(searchPreviewContainer())
 }
 
