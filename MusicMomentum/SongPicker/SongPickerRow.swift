@@ -66,16 +66,23 @@ struct SongPickerRow<Label: View>: View {
     @ViewBuilder
     private var row: some View {
         #if os(macOS)
-        label
-            .padding(.vertical, 2)
-            .padding(.horizontal, 6)
-            .background(.primary.opacity(picked?.song?.id == song.id ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
-            .contentShape(.rect)
-            .onHover { isHovered = $0 }
-            .onTapGesture(count: 2) { onSelect(song) }
-            .simultaneousGesture(TapGesture().onEnded { picked?.song = song; picked?.savedID = nil })
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { picked?.song = song }
+        HStack(spacing: 8) {
+            label
+            // The Mac search's page, where a row's buttons save a click
+            // through its menu.
+            if pick != nil, isHovered || picked?.song?.id == song.id {
+                SongQuickActions(song: song)
+            }
+        }
+        .padding(.vertical, 2)
+        .padding(.horizontal, 6)
+        .background(.primary.opacity(picked?.song?.id == song.id ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .onTapGesture(count: 2) { onSelect(song) }
+        .simultaneousGesture(TapGesture().onEnded { picked?.song = song; picked?.savedID = nil })
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { picked?.song = song }
         #else
         HStack(spacing: 4) {
             Button {

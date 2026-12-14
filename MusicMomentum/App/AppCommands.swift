@@ -60,20 +60,11 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            #if os(macOS)
-            Button("Change Song\u{2026}") { window?.changeSong() }
-                .keyboardShortcut("o")
-                .disabled(window?.canPickSong != true || isSheetOpen)
-            Button("Add Song to Saved\u{2026}") { window?.addSong() }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(window?.canPickSong != true || isSheetOpen)
-            #else
-            // Saved's own search needs no Apple Music, and Search explains
-            // what's missing, so it isn't held to `canPickSong`.
+            // Not held to Apple Music access: on iOS Saved's own search needs
+            // none and Search explains what's missing, and the Mac's asks.
             Button("Find Song\u{2026}") { window?.focusSearch() }
                 .keyboardShortcut("f")
                 .disabled(window == nil || isSheetOpen)
-            #endif
             Button("New List\u{2026}") { newListAction?.perform() }
                 .keyboardShortcut("n", modifiers: [.command, .option])
                 .disabled(newListAction == nil || isSheetOpen)

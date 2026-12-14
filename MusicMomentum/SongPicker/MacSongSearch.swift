@@ -1,0 +1,198 @@
+//
+//  MacSongSearch.swift
+//  MusicMomentum
+//
+
+#if os(macOS)
+import MusicKit
+import Observation
+import SwiftData
+import SwiftUI
+
+/// The Mac window's one search, in the toolbar over Practice and Lists. Typing
+/// opens quick results under the field; Show All Results, an album, an artist
+/// or a shelf opens the full picker in place of the screen. A pick loads the
+/// song into the screen the search was opened from and closes it, keeping the
+/// page it was picked from for the Back to … row the next search starts with.
+@MainActor @Observable
+final class MacSongSearch {
+    let navigator = PickerNavigator()
+    private(set) var isQuickOpen = false
+    private(set) var showsPage = false
+    /// Where a pick goes: Practice practises, Lists loads under the table.
+    var mode: MainWindowMode = .practice
+    /// The list Lists is showing, which rows offer to add to.
+    var listTarget: PracticeList?
+    /// The quick results in order, for the arrow keys, and the one they're on.
+    var items: [QuickResult] = [] {
+        didSet {
+            // The top hit until the arrows choose another: Show All, the
+            // only row while a search loads, kept the highlight once the
+            // songs arrived, even when an arrow had reached it by then. The
+            // pointer's choice doesn't hold either, since the drop-down
+            // opens under a pointer that hasn't moved.
+            let stale = oldValue.count <= 1 || !items.contains(where: { $0.id == highlighted })
+            if !chosen || stale {
+                highlighted = items.first?.id
+                chosen = false
+            }
+        }
+    }
+    private(set) var highlighted: QuickResult.ID?
+    private var chosen = false
+    /// The page a pick was made from, which the next search can go back to.
+    private(set) var resumePath: [LibraryPage] = []
+    /// Saved from these results, so they keep their row and show it as saved
+    /// rather than jumping to the Saved group under the pointer.
+    private(set) var savedHere: Set<String> = []
+
+    @ObservationIgnored var focusField: () -> Void = {}
+    @ObservationIgnored var blurField: () -> Void = {}
+    /// Set by the window, which owns the player and the store.
+    @ObservationIgnored var load: (Song) -> Void = { _ in }
+    @ObservationIgnored var saveSong: (Song) -> Void = { _ in }
+    /// Asks for Apple Music access when the field is clicked into, which
+    /// ⌘F has already done by the time it focuses the field.
+    @ObservationIgnored var authorize: () -> Void = {}
+
+    var term: String {
+        get { navigator.searchTerm }
+        set {
+            guard newValue != navigator.searchTerm else { return }
+            navigator.searchTerm = newValue
+            navigator.path.removeAll()
+            navigator.picked.clear()
+            resumePath = []
+            savedHere = []
+            chosen = false
+            if !showsPage { isQuickOpen = true }
+        }
+    }
+
+    func highlight(_ id: QuickResult.ID, byKey: Bool = true) {
+        highlighted = id
+        chosen = byKey
+    }
+
+    var verb: String { mode == .lists ? "Load" : "Practise" }
+
+    /// ⌘F: the field, with the quick results under it, or over the full page
+    /// the field alone, since the page is the results.
+    func focus() {
+        if !showsPage { isQuickOpen = true }
+        focusField()
+    }
+
+    func fieldDidFocus() {
+        authorize()
+        if !showsPage { isQuickOpen = true }
+    }
+
+    func closeQuick() {
+        isQuickOpen = false
+    }
+
+    /// The page, at the results for what's typed, or browsing with nothing.
+    func showPage(path: [LibraryPage] = []) {
+        navigator.picked.clear()
+        navigator.path = path
+        resumePath = []
+        isQuickOpen = false
+        showsPage = true
+        blurField()
+    }
+
+    /// Back to the screen, without picking.
+    func close() {
+        if !navigator.path.isEmpty { resumePath = navigator.path }
+        isQuickOpen = false
+        showsPage = false
+        navigator.searchTerm = ""
+        navigator.path.removeAll()
+        navigator.picked.clear()
+        highlighted = nil
+        savedHere = []
+        blurField()
+    }
+
+    func pick(_ song: Song) {
+        load(song)
+        close()
+    }
+
+    func save(_ song: Song) {
+        savedHere.insert(song.id.rawValue)
+        saveSong(song)
+    }
+
+    func wasSavedHere(_ id: String) -> Bool { savedHere.contains(id) }
+
+    // MARK: - Keys
+
+    enum Key {
+        case up, down, open, save, showAll, escape
+    }
+
+    /// The field's keys. `false` leaves the key to the field.
+    func handle(_ key: Key) -> Bool {
+        switch key {
+        case .escape:
+            if isQuickOpen || !showsPage { close() } else { blurField() }
+            return true
+        case .showAll:
+            showPage()
+            return true
+        case .up, .down:
+            guard isQuickOpen, !items.isEmpty else { return false }
+            let index = items.firstIndex { $0.id == highlighted }
+            let next = switch (key, index) {
+            case (.down, nil): 0
+            case (.up, nil): items.count - 1
+            case (.down, let index?): min(index + 1, items.count - 1)
+            default: max((index ?? 0) - 1, 0)
+            }
+            highlight(items[next].id)
+            return true
+        case .open:
+            if showsPage, !isQuickOpen {
+                blurField()
+                return true
+            }
+            guard isQuickOpen, let item = items.first(where: { $0.id == highlighted }) else { return false }
+            open(item)
+            return true
+        case .save:
+            guard isQuickOpen, case .song(let song)? = items.first(where: { $0.id == highlighted }),
+                  !wasSavedHere(song.id.rawValue) else { return isQuickOpen }
+            save(song)
+            return true
+        }
+    }
+
+    /// A row's Return or click.
+    func open(_ item: QuickResult) {
+        switch item {
+        case .resume(let path): showPage(path: path)
+        case .song(let song): pick(song)
+        case .saved(let saved):
+            Task {
+                guard let song = try? await SongLookup.song(libraryID: saved.songID, catalogID: saved.catalogID) else {
+                    navigator.failure = "\u{201C}\(saved.title)\u{201D} isn't in your library any more."
+                    return
+                }
+                pick(song)
+            }
+        case .album(let album): showPage(path: [.album(album, .catalog)])
+        case .artist(let artist): showPage(path: [.artist(artist, .catalog)])
+        case .browse: showPage()
+        case .showAll: showPage()
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The Mac window's search, for the screens that open it or tell it the
+    /// list they're showing.
+    @Entry var macSongSearch: MacSongSearch?
+}
+#endif

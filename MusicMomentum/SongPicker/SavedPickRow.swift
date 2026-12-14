@@ -19,6 +19,9 @@ struct SavedPickRow: View {
     @Environment(\.songPick) private var pick
     @State private var isLoading = false
     @State private var isMissing = false
+    #if os(macOS)
+    @State private var isHovered = false
+    #endif
 
     var body: some View {
         #if os(macOS)
@@ -39,14 +42,22 @@ struct SavedPickRow: View {
     private var row: some View {
         let label = SavedPickRowLabel(song: song, showsMarkers: showsMarkers, isLoading: isLoading, isMissing: isMissing)
         #if os(macOS)
-        label
-            .padding(.vertical, 2)
-            .padding(.horizontal, 6)
-            .background(.primary.opacity(picked?.savedID == song.songID ? 0.14 : 0), in: .rect(cornerRadius: 6))
-            .contentShape(.rect)
-            .onTapGesture(count: 2) { open(confirming: true) }
-            .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })
-            .accessibilityAddTraits(.isButton)
+        HStack(spacing: 8) {
+            label
+            if pick != nil, isHovered || picked?.savedID == song.songID {
+                SongQuickActions(saved: song) { [song] in
+                    try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .padding(.horizontal, 6)
+        .background(.primary.opacity(picked?.savedID == song.songID ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
+        .contentShape(.rect)
+        .onHover { isHovered = $0 }
+        .onTapGesture(count: 2) { open(confirming: true) }
+        .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })
+        .accessibilityAddTraits(.isButton)
         #else
         HStack(spacing: 4) {
             Button {

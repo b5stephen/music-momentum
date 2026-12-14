@@ -13,17 +13,16 @@ struct LibraryPageView: View {
     let onSelect: (Song) -> Void
 
     var body: some View {
+        #if os(iOS)
         content
             .navigationTitle(page.title)
             .navigationSubtitle(page.source?.name ?? "")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #else
-            // The picker dialog draws its own bar for a page (`PickerPageBar`).
-            .navigationBarBackButtonHidden()
-            .toolbar(removing: .title)
-            .toolbarVisibility(.hidden, for: .automatic)
-            #endif
+        #else
+        // `PickerPageBar` is the Mac's title and back button, and
+        // `pickerDestinations` hides the sheet's toolbar.
+        content
+        #endif
     }
 
     @ViewBuilder
@@ -74,7 +73,7 @@ struct LibraryPageView: View {
             request.sort(by: \.name, ascending: true)
             return try await request.response().items
         } row: { artist in
-            NavigationLink(value: LibraryPage.artist(artist, .library)) {
+            PickerLink(LibraryPage.artist(artist, .library)) {
                 ArtistRow(artist: artist)
             }
         }
@@ -136,7 +135,7 @@ struct LibraryPageView: View {
             request.sort(by: \.name, ascending: true)
             return try await request.response().items
         } row: { playlist in
-            NavigationLink(value: LibraryPage.playlist(playlist)) {
+            PickerLink(LibraryPage.playlist(playlist)) {
                 PlaylistRow(playlist: playlist)
             }
         }
@@ -207,7 +206,7 @@ struct AlbumTile: View {
     var side: CGFloat?
 
     var body: some View {
-        NavigationLink(value: LibraryPage.album(album, source)) {
+        PickerLink(LibraryPage.album(album, source)) {
             CoverTile(artwork: album.artwork, title: album.title, subtitle: subtitle, fallback: "square.stack", side: side)
         }
         .buttonStyle(.plain)

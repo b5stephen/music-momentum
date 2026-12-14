@@ -21,6 +21,7 @@ struct ListsView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.showMainWindowMode) private var showMode
+    @Environment(\.macSongSearch) private var search
     @Query(sort: \SavedSong.lastPracticed, order: .reverse)
     private var allSongs: [SavedSong]
     @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
@@ -88,7 +89,6 @@ struct ListsView: View {
     @State private var sidebarItem: SidebarItem?
     @State private var extraFilterIDs = Set<String>()
     @State private var matchMode: ListFilter.MatchMode = .all
-    @State private var searchTerm = ""
     @State private var selection = Set<PersistentIdentifier>()
     /// The room the table leaves under itself for the bar, which floats over
     /// it. Resizing the table while the bar animated made its rows flash, so
@@ -120,7 +120,6 @@ struct ListsView: View {
     @State private var practicedSort = Self.newestFirst
     private static let newestFirst = [TableSort(field: .practiced, order: .reverse)]
     @State private var listPrompt: ListPrompt?
-    @State private var showingSongPicker = false
     @State private var assigning: SongSelectionBatch?
     @State private var addingSongsToList: PracticeList?
     @State private var speedEditingSong: SavedSong?
@@ -191,14 +190,7 @@ struct ListsView: View {
             ids.formUnion(extraFilterIDs)
             base = ListFilter.lists(ids: ids, match: matchMode).apply(to: allSongs)
         }
-
-        let term = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return base }
-        return base.filter { song in
-            song.title.localizedStandardContains(term)
-                || song.artistName.localizedStandardContains(term)
-                || song.lists.contains { $0.name.localizedStandardContains(term) }
-        }
+        return base
     }
 
     private var sortedRows: [TableSong] {
@@ -223,7 +215,6 @@ struct ListsView: View {
     var body: some View {
         splitView
             .navigationTitle(detailTitle)
-            .searchable(text: $searchTerm, prompt: "Search songs, artists, or lists")
             .toolbar { toolbarContent }
             .focusedSceneValue(\.newListAction, NewListAction { listPrompt = .create() })
             .listPrompts($listPrompt) { newList, hadInitialSongs in
@@ -231,7 +222,6 @@ struct ListsView: View {
                     sidebarItem = .list(newList.listID)
                 }
             }
-            .sheet(isPresented: $showingSongPicker) { songPickerSheet }
             .sheet(item: $addingSongsToList) { list in
                 AddSongsToListSheet(list: list, controller: controller)
             }
@@ -251,6 +241,7 @@ struct ListsView: View {
                     sidebarItem = .all
                 }
             }
+            .onChange(of: activeList, initial: true) { _, list in search?.listTarget = list }
             .onChange(of: sidebarItem) { _, item in
                 selection.removeAll()
                 if item == .practiced { practicedSort = Self.newestFirst }
@@ -262,16 +253,22 @@ struct ListsView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
         } detail: {
-            detail
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    Color.clear.frame(height: playerInset)
+            Group {
+                if let search, search.showsPage {
+                    MacSearchPage(search: search)
+                } else {
+                    detail
                 }
-                .overlay(alignment: .bottom) {
-                    PlayerBar(
-                        controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded
-                    )
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reservePlayerRoom($0) }
-                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: playerInset)
+            }
+            .overlay(alignment: .bottom) {
+                PlayerBar(
+                    controller: controller, sampleTrack: sampleTrack, isExpanded: $playerExpanded
+                )
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reservePlayerRoom($0) }
+            }
         }
     }
 
@@ -286,17 +283,6 @@ struct ListsView: View {
         growInset = Task {
             try? await Task.sleep(for: .milliseconds(450))
             if !Task.isCancelled { set() }
-        }
-    }
-
-    private var songPickerSheet: some View {
-        let targetList = activeList
-        let title = targetList.map { "Add Song to \u{201C}\($0.name)\u{201D}" } ?? "Add Song to Saved Songs"
-        return SongPickerView(title: title, confirmTitle: "Add") { song in
-            let saved = SavedSong.add(song: song, in: modelContext)
-            if let targetList {
-                PracticeList.add([saved], to: targetList, in: modelContext)
-            }
         }
     }
 
@@ -572,10 +558,7 @@ struct ListsView: View {
 
     @ViewBuilder
     private var emptyFilterState: some View {
-        let term = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !term.isEmpty {
-            ContentUnavailableView.search(text: term)
-        } else if let list = activeList {
+        if let list = activeList {
             ContentUnavailableView {
                 Label("No songs in \(list.name)", systemImage: "folder")
             } description: {
@@ -886,12 +869,9 @@ struct ListsView: View {
         PracticeList.add(songs, to: list, in: modelContext)
     }
 
+    /// The window's search, whose rows add to the list showing.
     private func addSong() {
-        Task {
-            if await controller.requestAuthorizationIfNeeded() {
-                showingSongPicker = true
-            }
-        }
+        search?.focus()
     }
 
     private func save(speed: Double, for song: SavedSong) {

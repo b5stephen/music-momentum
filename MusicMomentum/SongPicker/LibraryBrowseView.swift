@@ -81,7 +81,7 @@ struct LibraryBrowseView: View {
 
         if !recentlyPlayedFailed {
             BrowseSection {
-                NavigationLink(value: LibraryPage.recentlyPlayed) {
+                PickerLink(LibraryPage.recentlyPlayed) {
                     SectionTitle("Played in Music", showsChevron: true)
                 }
                 .buttonStyle(.plain)
@@ -121,7 +121,7 @@ struct LibraryBrowseView: View {
     private var libraryRows: some View {
         #if os(macOS)
         ForEach(Self.shelves, id: \.page) { shelf in
-            NavigationLink(value: shelf.page) {
+            PickerLink(shelf.page) {
                 ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
             }
             .buttonStyle(.plain)
@@ -130,7 +130,7 @@ struct LibraryBrowseView: View {
         BrowseCard {
             ForEach(Array(Self.shelves.enumerated()), id: \.element.page) { index, shelf in
                 if index > 0 { separator(after: 30) }
-                NavigationLink(value: shelf.page) {
+                PickerLink(shelf.page) {
                     ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
                         .padding(.horizontal, rowInset)
                         .padding(.vertical, 7)

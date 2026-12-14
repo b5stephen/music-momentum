@@ -10,11 +10,11 @@ import MusicKit
 import SwiftData
 import SwiftUI
 
-/// The picker as a sheet: adding to Saved or a list everywhere, and the
-/// Mac's Change Song. On iOS choosing what to practise is the Search tab.
+/// The picker as a sheet, for adding to Saved or a list. Choosing what to
+/// practise is the Search tab on iOS and the toolbar's search on the Mac.
 struct SongPickerView: View {
-    /// A Mac sheet says what it will do: "Open" from Change Song, "Add" from
-    /// the sidebar's +. iOS picks on tap and shows neither button.
+    /// A Mac sheet says what it will do with its confirm button. iOS picks
+    /// on tap and shows no button.
     var title = "Choose Song"
     var confirmTitle = "Open"
     let onSelect: (Song) -> Void
@@ -97,47 +97,6 @@ struct SongPickerView: View {
     }
     #endif
 }
-
-#if os(macOS)
-/// A pushed page's title and back button. The stack's own bar, in a sheet,
-/// was a large glass circle beside a title and subtitle that didn't line up
-/// with it; this is the compact back chevron of a Mac window instead.
-private struct PickerPageBar: View {
-    let page: LibraryPage
-    let back: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button(action: back) {
-                Image(systemName: "chevron.left")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 24, height: 22)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.borderless)
-            .keyboardShortcut("[", modifiers: .command)
-            .help("Back")
-            .accessibilityLabel("Back")
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(page.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                if let source = page.source {
-                    Text(source.name)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .layoutPriority(-1)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .contain)
-    }
-}
-#endif
 
 // MARK: - Previews
 

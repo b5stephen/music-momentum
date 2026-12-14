@@ -10,8 +10,9 @@ import SwiftUI
 /// A song row's menu in the picker (its long press, and its `…` on iPhone
 /// and iPad): browse from it to its album or artist, or leave for Music. In
 /// the Search tab it opens on a row of Practise, Save & Practise and Add to
-/// List, as Music's menus open on their row of actions; in a sheet, choosing
-/// stays the row's tap and the sheet's Open or Add.
+/// List, as Music's menus open on their row of actions, and on the Mac's
+/// search page it leads with them too; in a sheet, choosing stays the row's
+/// tap and the sheet's Add.
 struct SongActions: View {
     /// A saved song's `Song` is looked up only once an item is picked.
     let resolve: @MainActor () async -> Song?
@@ -62,11 +63,11 @@ struct SongActions: View {
     private func pickActions(_ pick: SongPick) -> some View {
         // A search result can be a song that's already saved.
         let saved = saved ?? song.flatMap { SavedSong.find(song: $0, in: modelContext) }
-        Button("Practise", systemImage: "guitars") {
+        Button(pick.verb, systemImage: "guitars") {
             Task { if let song = await resolve() { pick.practise(song) } }
         }
         if saved == nil {
-            Button("Save & Practise", systemImage: "bookmark") {
+            Button("Save & \(pick.verb)", systemImage: "bookmark") {
                 Task { if let song = await resolve() { pick.saveAndPractise(song) } }
             }
         }

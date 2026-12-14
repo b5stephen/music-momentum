@@ -93,7 +93,7 @@ struct CatalogArtistPage: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             } header: {
-                NavigationLink(value: LibraryPage.artistAlbums(artist)) {
+                PickerLink(LibraryPage.artistAlbums(artist)) {
                     SectionTitle("Albums", showsChevron: true)
                 }
                 .buttonStyle(.plain)

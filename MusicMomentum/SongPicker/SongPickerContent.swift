@@ -49,6 +49,14 @@ extension View {
             LibraryPageView(page: page, onSelect: onSelect)
                 .modifier(PickerPageBackground())
                 .modifier(PickerPageSearch(page: page, onSelect: onSelect))
+                #if os(macOS)
+                // The sheet draws its own bar for a page (`PickerPageBar`).
+                // Not on `LibraryPageView`, which the window's search page
+                // shows without a stack: there it hid the window's toolbar.
+                .navigationBarBackButtonHidden()
+                .toolbar(removing: .title)
+                .toolbarVisibility(.hidden, for: .automatic)
+                #endif
         }
     }
 

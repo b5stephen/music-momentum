@@ -29,8 +29,8 @@ final class ListToast {
 }
 
 extension EnvironmentValues {
-    /// `nil` where nothing shows it: the Mac, whose list menus sit beside the
-    /// lists they change.
+    /// `nil` where nothing shows it: the Mac's Saved and Lists, whose list
+    /// menus sit beside the lists they change. Its search shows one.
     @Entry var listToast: ListToast?
 }
 

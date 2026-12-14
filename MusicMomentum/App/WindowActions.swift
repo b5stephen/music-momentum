@@ -9,14 +9,11 @@ import SwiftUI
 /// focused scene value by `MacWindow`, and on iOS by `PracticeView`, which
 /// presents the pickers there.
 struct WindowActions {
-    var canPickSong = false
-    /// A song picker is up; its search field is for typing.
+    /// A sheet is up; its fields are for typing.
     var isSheetOpen = false
-    var changeSong: @MainActor () -> Void = {}
-    /// On iOS, ⌘F: the field on the page showing, or from Practice the
-    /// Search tab's.
+    /// ⌘F. On iOS the field on the page showing, or from Practice the
+    /// Search tab's; on the Mac the toolbar's.
     var focusSearch: @MainActor () -> Void = {}
-    var addSong: @MainActor () -> Void = {}
     #if os(macOS)
     var mode: MainWindowMode = .practice
     var showMode: @MainActor (MainWindowMode) -> Void = { _ in }

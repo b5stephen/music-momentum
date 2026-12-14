@@ -24,7 +24,7 @@ struct MacWindow: View {
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var isWide = true
     @State private var sidebarOver: Bool
-    @State private var picking: Picking?
+    @State private var search = MacSongSearch()
     @SceneStorage("mainWindowMode") private var mode: MainWindowMode = .practice
     @SceneStorage("playerExpanded") private var playerExpanded = false
     /// A preview has no window to put the background in.
@@ -34,11 +34,6 @@ struct MacWindow: View {
     nonisolated static var wideWidth: CGFloat { 1180 }
     nonisolated static var minWindowSize: CGSize { CGSize(width: 720, height: 500) }
     static let sidebarWidth: CGFloat = 272
-
-    private enum Picking: Identifiable {
-        case change, add
-        var id: Self { self }
-    }
 
     init(
         controller: PlaybackController,
@@ -64,6 +59,8 @@ struct MacWindow: View {
                     .toolbar { sharedToolbar }
             }
         }
+        .overlay(alignment: .topTrailing) { quickResults }
+        .macSearchPicking(search)
         // Lists keeps the system look; only its player bar takes the cover.
         .modifier(ArtworkGround(
             palette: mode == .practice ? palette : nil,
@@ -77,6 +74,13 @@ struct MacWindow: View {
             TextFieldFocus.install()
             ABEndKey.install()
             miniPlayer.showMode = { show($0) }
+            search.load = { song in Task { await controller.select(song: song) } }
+            search.saveSong = { [modelContext] song in _ = SavedSong.findOrSave(song: song, in: modelContext) }
+            search.authorize = { Task { _ = await controller.requestAuthorizationIfNeeded() } }
+        }
+        .onChange(of: mode, initial: true) { _, mode in
+            if search.isQuickOpen || search.showsPage { search.close() }
+            search.mode = mode
         }
         .background(WindowAccessor { miniPlayer.mainWindow = $0 })
         .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideWidth } action: { wide in
@@ -95,28 +99,29 @@ struct MacWindow: View {
         .focusedSceneValue(
             \.windowActions,
             WindowActions(
-                canPickSong: controller.canUseMusic,
-                isSheetOpen: picking != nil,
-                changeSong: { pick(.change) },
-                addSong: { pick(.add) },
+                focusSearch: { findSong() },
                 mode: mode,
                 showMode: { show($0) },
                 playerExpanded: playerExpanded,
                 togglePlayer: { withAnimation(.snappy) { playerExpanded.toggle() } }
             )
         )
-        // Outside the ground, which would hand the sheet the cover's dark
-        // scheme and light text.
-        .sheet(item: $picking) { picking in
-            switch picking {
-            case .change:
-                SongPickerView { song in
-                    Task { await controller.select(song: song) }
-                }
-            case .add:
-                SongPickerView(title: "Add Song to Saved", confirmTitle: "Add") { song in
-                    SavedSong.add(song: song, in: modelContext)
-                }
+    }
+
+    /// Over everything but the toolbar, with a click outside closing it, as
+    /// a menu's does.
+    @ViewBuilder
+    private var quickResults: some View {
+        if search.isQuickOpen {
+            ZStack(alignment: .topTrailing) {
+                Color.clear
+                    .contentShape(.rect)
+                    .onTapGesture { search.close() }
+                    .accessibilityHidden(true)
+                QuickResultsView(search: search)
+                    .environment(\.onAccent, mode == .practice ? palette?.background ?? .onAccent : .onAccent)
+                    .padding(.top, 6)
+                    .padding(.trailing, 12)
             }
         }
     }
@@ -130,13 +135,25 @@ struct MacWindow: View {
                 .background { if palette != nil { Color.black.opacity(0.22) } }
                 .navigationSplitViewColumnWidth(Self.sidebarWidth)
         } detail: {
-            PracticeView(
-                controller: controller,
-                previewTrack: sampleTrack,
-                savedIsBeside: true,
-                paintsGround: false
-            )
-            .toolbar { toolbar }
+            // Kept, hidden, under the search page, so a song being worked
+            // on is just as it was left.
+            ZStack {
+                PracticeView(
+                    controller: controller,
+                    previewTrack: sampleTrack,
+                    savedIsBeside: true,
+                    paintsGround: false,
+                    onFindSong: { findSong() }
+                )
+                .opacity(search.showsPage ? 0 : 1)
+                .allowsHitTesting(!search.showsPage)
+                .accessibilityHidden(search.showsPage)
+                if search.showsPage {
+                    MacSearchPage(search: search)
+                        .environment(\.onAccent, palette?.background ?? .onAccent)
+                }
+            }
+            .toolbar { sharedToolbar }
             .toolbar(removing: .title)
         }
 
@@ -171,25 +188,8 @@ struct MacWindow: View {
 
     private var sidebar: some View {
         SavedSidebarView(controller: controller, previewCurrentID: sampleTrack?.id) {
-            pick(.add)
+            findSong()
         }
-    }
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                pick(.change)
-            } label: {
-                // The glass hugged the label too tightly for a word pair.
-                Label("Change Song", systemImage: "music.note")
-                    .labelStyle(.titleAndIcon)
-                    .padding(.horizontal, 6)
-            }
-            .disabled(!controller.canUseMusic)
-            .help("Change song without saving it (\u{2318}O)")
-        }
-        sharedToolbar
     }
 
     /// The mini player is a third way to show the app, so it sits in the
@@ -227,6 +227,11 @@ struct MacWindow: View {
             .labelStyle(.iconOnly)
             .fixedSize()
         }
+        ToolbarItem(placement: .primaryAction) {
+            MacSearchField(search: search, text: search.term)
+                .frame(width: 240)
+                .help("Find a song in Saved, your library or Apple Music (\u{2318}F)")
+        }
     }
 
     private func show(_ mode: MainWindowMode) {
@@ -238,9 +243,11 @@ struct MacWindow: View {
         withAnimation(.snappy(duration: 0.25)) { sidebarOver = over }
     }
 
-    private func pick(_ picking: Picking) {
+    /// ⌘F, the sidebar's +, and Practice's Choose a Song.
+    private func findSong() {
+        sidebarOver = false
         Task {
-            if await controller.requestAuthorizationIfNeeded() { self.picking = picking }
+            if await controller.requestAuthorizationIfNeeded() { search.focus() }
         }
     }
 }

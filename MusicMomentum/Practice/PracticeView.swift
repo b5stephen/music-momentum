@@ -28,8 +28,8 @@ struct PracticeView: View {
     /// without the screen around them, so Mark, A·B and the lane behave
     /// exactly as they do here. The bar paints the ground.
     var isBar = false
-    /// Choose a Song on iOS, where choosing what to practise is the Search
-    /// tab, or Search beside the floating card, not a sheet.
+    /// Choose a Song: on iOS the Search tab, or Search beside the floating
+    /// card; on the Mac the window's search field.
     var onFindSong: @MainActor () -> Void = {}
     /// ⌘F on iOS, which the window decides where to send.
     var onFocusSearch: @MainActor () -> Void = {}
@@ -41,9 +41,6 @@ struct PracticeView: View {
     #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Query private var savedSongs: [SavedSong]
-    #if os(macOS)
-    @State private var picking: Picking?
-    #endif
     @State var markerSheet: MarkerSheet?
     /// The marker an Edit Marker sheet was opened on while it was still the
     /// one Mark just made, so Make a loop can replace it.
@@ -79,22 +76,6 @@ struct PracticeView: View {
     /// Measured, so the title fades out just short of a save prompt growing over it.
     @State private var headerButtonsWidth: CGFloat = 0
 
-    #if os(macOS)
-    /// The empty screen's Choose a Song; the window's Change Song and Add
-    /// are `MacWindow`'s.
-    private enum Picking: Identifiable {
-        case change
-        var id: Self { self }
-    }
-    #endif
-
-    private var isPicking: Bool {
-        #if os(macOS)
-        picking != nil
-        #else
-        false
-        #endif
-    }
 
     /// Editing carries the marker's identity so switching straight from one
     /// marker to another rebuilds the sheet. `newLoop` is what Make a loop
@@ -157,14 +138,6 @@ struct PracticeView: View {
 
     var body: some View {
         surface
-        #if os(macOS)
-        .sheet(item: $picking) { _ in
-            SongPickerView { song in
-                Task { await controller.select(song: song) }
-            }
-            .tint(nil as Color?)
-        }
-        #endif
         .sheet(item: $markerSheet) { sheet in
             Group {
                 if let duration = controller.duration {
@@ -243,9 +216,7 @@ struct PracticeView: View {
         .focusedSceneValue(
             \.windowActions,
             WindowActions(
-                canPickSong: controller.canUseMusic,
                 isSheetOpen: markerSheet != nil,
-                changeSong: { onFindSong() },
                 focusSearch: { onFocusSearch() }
             )
         )
@@ -1324,13 +1295,7 @@ struct PracticeView: View {
     }
 
     private func chooseSong() {
-        #if os(macOS)
-        Task {
-            if await controller.requestAuthorizationIfNeeded() { picking = .change }
-        }
-        #else
         onFindSong()
-        #endif
     }
 
     /// The marker Mark just made, offered for naming. Its date also spots a double press.
@@ -1361,7 +1326,7 @@ struct PracticeView: View {
     #if os(iOS)
     /// Hidden behind a sheet, which would leave it counting down unseen.
     private var toastMarker: SongMarker? {
-        guard let justMarked, !isPicking, markerSheet == nil else { return nil }
+        guard let justMarked, markerSheet == nil else { return nil }
         return marker(for: justMarked.id)
     }
 
@@ -1479,7 +1444,7 @@ struct PracticeView: View {
             savedSpeedPercent: savedSong?.percent,
             canEditSpeed: true,
             clipNames: clips.prefix(9).map(\.name),
-            isBlocked: markerSheet != nil || isPicking,
+            isBlocked: markerSheet != nil,
             abStep: abStep,
             canDiscardAB: controller.ab != nil,
             canSaveLoop: hasLoopToSave,
