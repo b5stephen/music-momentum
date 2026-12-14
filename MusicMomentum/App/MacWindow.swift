@@ -149,8 +149,17 @@ struct MacWindow: View {
                 .allowsHitTesting(!search.showsPage)
                 .accessibilityHidden(search.showsPage)
                 if search.showsPage {
-                    MacSearchPage(search: search)
-                        .environment(\.onAccent, palette?.background ?? .onAccent)
+                    MacSearchPage(search: search) {
+                        if let song = controller.selectedSong {
+                            LoadedSongLabel(
+                                title: song.title,
+                                artist: song.artistName,
+                                artwork: song.artwork,
+                                percent: Int((controller.playbackRate * 100).rounded())
+                            )
+                        }
+                    }
+                    .environment(\.onAccent, palette?.background ?? .onAccent)
                 }
             }
             .toolbar { sharedToolbar }
