@@ -60,6 +60,10 @@ struct SongSearchResults: View {
         }
     }
 
+    private var shownCatalogMatches: [Song] {
+        showsAllCatalog ? catalogMatches : Array(catalogMatches.prefix(Self.catalogPreview))
+    }
+
     private var hasNothing: Bool {
         savedMatches.isEmpty && libraryMatches.isEmpty && catalogMatches.isEmpty
             && !library.isLoading && !catalog.isLoading
@@ -95,6 +99,10 @@ struct SongSearchResults: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
         }
+        .arrowKeyRows(
+            savedMatches.map { PickerRow(id: $0.id, target: .saved($0)) }
+                + (libraryMatches + shownCatalogMatches).map { PickerRow(id: $0.id, target: .song($0)) }
+        )
         #else
         List { Group { sections }.pickerRows() }
             .listStyle(.plain)
@@ -118,7 +126,7 @@ struct SongSearchResults: View {
         section(
             "Apple Music",
             outcome: catalog,
-            songs: showsAllCatalog ? catalogMatches : Array(catalogMatches.prefix(Self.catalogPreview))
+            songs: shownCatalogMatches
         )
         if !showsAllCatalog, catalogMatches.count > Self.catalogPreview {
             Button("Show More from Apple Music") {

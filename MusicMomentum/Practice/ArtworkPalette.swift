@@ -31,6 +31,10 @@ struct ArtworkPalette: Equatable {
     /// leave coral.
     var tint: Color? { keepsCoral ? nil : foreground }
 
+    /// Over the mesh behind the Mac's search page: every cover comes out about
+    /// equally dark there, in its own hue.
+    var searchShade: Color { shadow.opacity(0.82) }
+
     init(ground: Ground, keepsCoral: Bool = false) {
         assert(ground.mesh.count == 9, "The mesh is 3×3")
         self.ground = ground

@@ -7,11 +7,13 @@ import MusicKit
 import SwiftData
 import SwiftUI
 
-/// A saved song's speed in coral at the end of a picker row, as Saved's own
-/// rows show it, so a song already being practised stands out wherever it's
-/// found. Nothing for an unsaved song.
+/// A saved song's speed at the end of a picker row, as Saved's own rows show
+/// it, so a song already being practised stands out wherever it's found: in
+/// coral, or a cover's text colour over its ground. Nothing for an unsaved
+/// song.
 struct SavedSpeed: View {
     @Query private var matches: [SavedSong]
+    @Environment(\.groundForeground) private var groundForeground
 
     init(song: Song) {
         let songID = song.id.rawValue
@@ -32,7 +34,7 @@ struct SavedSpeed: View {
             Text("\(saved.percent)%")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.accentText)
+                .foregroundStyle(groundForeground ?? .accentText)
                 .accessibilityLabel("Saved at \(saved.percent)%")
         }
     }

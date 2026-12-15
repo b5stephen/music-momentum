@@ -54,6 +54,10 @@ struct LibraryBrowseView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
         }
+        .arrowKeyRows(
+            Self.shelves.map { PickerRow(id: $0.page, target: .page($0.page)) }
+                + recent.map { PickerRow(id: $0.id, target: .saved($0)) }
+        )
         .modifier(RetriesRecentlyPlayed(load: loadRecentlyPlayed, scenePhase: scenePhase))
         #else
         ScrollView {
@@ -125,6 +129,7 @@ struct LibraryBrowseView: View {
                 ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
             }
             .buttonStyle(.plain)
+            .pickerRowWidth()
         }
         #else
         BrowseCard {
@@ -470,7 +475,7 @@ private struct RecentlyPlayedCard: View {
         label
             .contentShape(.rect)
             .onTapGesture(count: 2) { onSelect(song) }
-            .simultaneousGesture(TapGesture().onEnded { picked?.song = song; picked?.savedID = nil })
+            .simultaneousGesture(TapGesture().onEnded { picked?.pick(song) })
         #else
         Button { onSelect(song) } label: { label }
             .buttonStyle(.plain)

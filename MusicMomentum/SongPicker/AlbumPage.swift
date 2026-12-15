@@ -20,7 +20,8 @@ struct AlbumPage: View {
         PagedLibraryList(
             shelf: "tracks",
             emptyTitle: "No tracks here",
-            emptyMessage: "This album has nothing in it to play."
+            emptyMessage: "This album has nothing in it to play.",
+            target: { (track: Track) in if case .song(let song) = track { .song(song) } else { nil } }
         ) {
             let detailed = switch source {
             case .library: try await album.with([.tracks, .artists], preferredSource: .library)

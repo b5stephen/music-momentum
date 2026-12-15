@@ -50,6 +50,7 @@ struct CatalogArtistPage: View {
                     .pickerRows()
                 }
                 .listStyle(.plain)
+                .arrowKeyRows((loaded?.topSongs ?? []).map { PickerRow(id: $0.id, target: .song($0)) })
             }
         }
         .task {

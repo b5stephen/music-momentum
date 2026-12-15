@@ -14,7 +14,11 @@ import SwiftUI
 /// rotating in and out of the floating layout; each sheet has its own.
 @MainActor @Observable
 final class PickerNavigator {
-    var path: [LibraryPage] = []
+    var path: [LibraryPage] = [] {
+        // At once, so Return can't reach a row of the page just left while
+        // the next one loads.
+        didSet { if path != oldValue { picked.setRows([]) } }
+    }
     var searchTerm = ""
     let picked = PickedSong()
     /// What a Go to … or Open in Music couldn't do, for the picker's alert.

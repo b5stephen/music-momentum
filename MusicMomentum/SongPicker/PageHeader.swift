@@ -21,6 +21,7 @@ struct PageHeader: View {
     var detail: String?
 
     @Environment(\.pickerNavigator) private var navigator
+    @Environment(\.groundForeground) private var groundForeground
 
     #if os(macOS)
     private static let side: CGFloat = 96
@@ -78,7 +79,7 @@ struct PageHeader: View {
         if let bylinePage, let navigator {
             Button(byline) { navigator.path.append(bylinePage) }
                 .buttonStyle(.borderless)
-                .foregroundStyle(Color.accentText)
+                .foregroundStyle(groundForeground ?? .accentText)
                 .lineLimit(1)
         } else {
             Text(byline)

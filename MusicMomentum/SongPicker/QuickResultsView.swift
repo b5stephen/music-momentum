@@ -91,7 +91,7 @@ struct QuickResultsView: View {
     private var groups: [ResultGroup] {
         if trimmed.isEmpty {
             var groups: [ResultGroup] = []
-            if !search.resumePath.isEmpty { groups.append(ResultGroup(title: nil, rows: [.resume(search.resumePath)])) }
+            if let place = search.resume { groups.append(ResultGroup(title: nil, rows: [.resume(place)])) }
             let recent = saved.prefix(3).map(QuickResult.saved)
             if !recent.isEmpty { groups.append(ResultGroup(title: "Practised Lately", rows: Array(recent))) }
             let played = recentlyPlayed.filter { song in !saved.contains { $0.matches(song) } }.prefix(3)
@@ -241,8 +241,8 @@ private struct QuickResultRow: View {
             cover(album.artwork)
         case .artist(let artist):
             cover(artist.artwork)
-        case .resume(let path):
-            if case .album(let album, _)? = path.last {
+        case .resume(let place):
+            if case .album(let album, _)? = place.path.last {
                 cover(album.artwork)
             } else {
                 glyph("arrow.uturn.backward")
@@ -270,7 +270,7 @@ private struct QuickResultRow: View {
 
     private var title: String {
         switch result {
-        case .resume(let path): "Back to \(path.last?.title ?? "Where You Were")"
+        case .resume(let place): "Back to \(place.title)"
         case .saved(let saved): saved.title
         case .song(let song): song.title
         case .album(let album): album.title
@@ -328,13 +328,18 @@ private struct QuickResultRow: View {
 // MARK: - Previews
 
 @MainActor
-private func quickPreview(term: String = "", highlighted: String? = nil) -> some View {
+private func quickPreview(term: String = "", closedResults: String? = nil, highlighted: String? = nil) -> some View {
     let container = try! AppSchema.inMemoryContainer()
     let context = container.mainContext
     SavedSong.save(songID: "1", title: "Harbour Lights", artistName: "Mara Ellis", artworkData: nil, speed: 0.75, in: context)
     SavedSong.save(songID: "2", title: "Blue in Green", artistName: "Miles Davis", artworkData: nil, speed: 0.55, in: context)
     SavedSong.save(songID: "3", title: "Blue Bossa", artistName: "Joe Henderson", artworkData: nil, speed: 0.8, in: context)
     let search = MacSongSearch()
+    if let closedResults {
+        search.term = closedResults
+        search.showPage()
+        search.close()
+    }
     search.term = term
     if let highlighted { search.highlight(highlighted) }
     return QuickResultsView(search: search)
@@ -345,6 +350,10 @@ private func quickPreview(term: String = "", highlighted: String? = nil) -> some
 
 #Preview("Nothing typed", traits: .fixedLayout(width: 540, height: 420)) {
     quickPreview(highlighted: "2")
+}
+
+#Preview("Back to results", traits: .fixedLayout(width: 540, height: 420)) {
+    quickPreview(closedResults: "blue")
 }
 
 #Preview("Typing", traits: .fixedLayout(width: 540, height: 360)) {

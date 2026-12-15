@@ -73,6 +73,7 @@ struct MacWindow: View {
         .onAppear {
             TextFieldFocus.install()
             PlaybackKeys.install()
+            PlaybackKeys.searchPage = { [weak search] key in search?.showsPage == true && search?.handle(key) == true }
             miniPlayer.showMode = { show($0) }
             search.load = { song in Task { await controller.select(song: song) } }
             search.saveSong = { [modelContext] song in _ = SavedSong.findOrSave(song: song, in: modelContext) }
@@ -82,7 +83,10 @@ struct MacWindow: View {
             if search.isQuickOpen || search.showsPage { search.close() }
             search.mode = mode
         }
-        .background(WindowAccessor { miniPlayer.mainWindow = $0 })
+        .background(WindowAccessor {
+            miniPlayer.mainWindow = $0
+            PlaybackKeys.searchWindow = $0
+        })
         .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideWidth } action: { wide in
             isWide = wide
             columns = wide ? .all : .detailOnly
@@ -149,7 +153,7 @@ struct MacWindow: View {
                 .allowsHitTesting(!search.showsPage)
                 .accessibilityHidden(search.showsPage)
                 if search.showsPage {
-                    MacSearchPage(search: search) {
+                    MacSearchPage(search: search, shade: palette?.searchShade) {
                         if let song = controller.selectedSong {
                             LoadedSongLabel(
                                 title: song.title,

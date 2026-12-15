@@ -51,7 +51,8 @@ struct LibraryPageView: View {
             // Its collection claims a next batch, but asking for it is a
             // fatal error inside MusicKit ("non decodable music item type"),
             // so it's one request of the most it allows.
-            pages: false
+            pages: false,
+            target: { .song($0) }
         ) {
             var request = MusicRecentlyPlayedRequest<Song>()
             request.limit = 30
@@ -67,7 +68,8 @@ struct LibraryPageView: View {
         PagedLibraryList(
             shelf: "artists",
             emptyTitle: "No artists yet",
-            emptyMessage: "Artists you add to your library on this Apple ID show up here."
+            emptyMessage: "Artists you add to your library on this Apple ID show up here.",
+            target: { .page(.artist($0, .library)) }
         ) {
             var request = MusicLibraryRequest<Artist>()
             request.sort(by: \.name, ascending: true)
@@ -76,6 +78,7 @@ struct LibraryPageView: View {
             PickerLink(LibraryPage.artist(artist, .library)) {
                 ArtistRow(artist: artist)
             }
+            .pickerRowWidth()
         }
     }
 
@@ -129,7 +132,8 @@ struct LibraryPageView: View {
         PagedLibraryList(
             shelf: "playlists",
             emptyTitle: "No playlists yet",
-            emptyMessage: "Playlists you make or follow on this Apple ID show up here."
+            emptyMessage: "Playlists you make or follow on this Apple ID show up here.",
+            target: { .page(.playlist($0)) }
         ) {
             var request = MusicLibraryRequest<Playlist>()
             request.sort(by: \.name, ascending: true)
@@ -138,6 +142,7 @@ struct LibraryPageView: View {
             PickerLink(LibraryPage.playlist(playlist)) {
                 PlaylistRow(playlist: playlist)
             }
+            .pickerRowWidth()
         }
     }
 
@@ -145,7 +150,8 @@ struct LibraryPageView: View {
         PagedLibraryList(
             shelf: "songs",
             emptyTitle: "No songs yet",
-            emptyMessage: "Songs you add to your library on this Apple ID show up here."
+            emptyMessage: "Songs you add to your library on this Apple ID show up here.",
+            target: { .song($0) }
         ) {
             var request = MusicLibraryRequest<Song>()
             request.sort(by: \.title, ascending: true)
@@ -163,7 +169,8 @@ struct LibraryPageView: View {
         PagedLibraryList(
             shelf: "tracks",
             emptyTitle: "No tracks here",
-            emptyMessage: "This playlist has nothing in it to play."
+            emptyMessage: "This playlist has nothing in it to play.",
+            target: { (track: Track) in if case .song(let song) = track { .song(song) } else { nil } }
         ) {
             try await playlist.with([.tracks], preferredSource: .library).tracks ?? []
         } header: {
@@ -213,6 +220,17 @@ struct AlbumTile: View {
     }
 }
 
+private extension View {
+    /// A Mac song row's, so the highlight and the covers line up with one's.
+    func linkRowInsets() -> some View {
+        #if os(macOS)
+        padding(.vertical, 2).padding(.horizontal, 6)
+        #else
+        self
+        #endif
+    }
+}
+
 private struct ArtistRow: View {
     let artist: Artist
 
@@ -222,6 +240,7 @@ private struct ArtistRow: View {
             Text(artist.name).lineLimit(1)
             Spacer(minLength: 0)
         }
+        .linkRowInsets()
         .contentShape(Rectangle())
     }
 }
@@ -243,6 +262,7 @@ private struct PlaylistRow: View {
             }
             Spacer(minLength: 0)
         }
+        .linkRowInsets()
         .contentShape(Rectangle())
     }
 }

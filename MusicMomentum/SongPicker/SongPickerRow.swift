@@ -17,10 +17,62 @@ final class PickedSong {
     /// The saved song behind a "Practised Lately" row, whose `Song` is still
     /// being looked up when it's clicked.
     var savedID: String?
+    /// An artist, playlist or shelf the arrow keys are on.
+    private(set) var page: LibraryPage?
+    /// What the arrow keys move through, in order.
+    private(set) var rows: [PickerRow] = []
+    /// Counts the arrow keys' moves, which scroll to the pick; a click doesn't.
+    private(set) var moves = 0
+
+    var row: PickerRow? { rows.first { $0.key == key } }
+
+    private var key: AnyHashable? {
+        if let savedID { return savedID }
+        if let song { return song.id }
+        return page
+    }
+
+    func pick(_ song: Song) {
+        clear()
+        self.song = song
+    }
+
+    func pick(saved: SavedSong) {
+        clear()
+        savedID = saved.songID
+    }
 
     func clear() {
         song = nil
         savedID = nil
+        page = nil
+    }
+
+    /// A song twice in a playlist is one stop: the second would find the
+    /// first's place and send the next ↓ back up.
+    func setRows(_ new: [PickerRow]) {
+        var seen = Set<AnyHashable>()
+        rows = new.filter { seen.insert($0.key).inserted }
+        // Saving a result moves it to the Saved section; the pick goes too.
+        guard savedID == nil, let song, row == nil else { return }
+        for case .saved(let saved) in rows.map(\.target) where saved.matches(song) {
+            pick(saved: saved)
+            return
+        }
+    }
+
+    func move(by step: Int) {
+        guard !rows.isEmpty else { return }
+        let index = rows.firstIndex { $0.key == key }
+        let next = index.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
+        switch rows[next].target {
+        case .song(let song): pick(song)
+        case .saved(let saved): pick(saved: saved)
+        case .page(let page):
+            clear()
+            self.page = page
+        }
+        moves += 1
     }
 }
 
@@ -80,9 +132,10 @@ struct SongPickerRow<Label: View>: View {
         .contentShape(.rect)
         .onHover { isHovered = $0 }
         .onTapGesture(count: 2) { onSelect(song) }
-        .simultaneousGesture(TapGesture().onEnded { picked?.song = song; picked?.savedID = nil })
+        .simultaneousGesture(TapGesture().onEnded { picked?.pick(song) })
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { picked?.song = song }
+        .accessibilityAction { picked?.pick(song) }
+        .pickerRowWidth()
         #else
         HStack(spacing: 4) {
             Button {

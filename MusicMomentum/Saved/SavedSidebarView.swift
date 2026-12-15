@@ -23,6 +23,7 @@ struct SavedSidebarView: View {
     let onAdd: () -> Void
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.macSongSearch) private var search
     @Query(sort: \SavedSong.lastPracticed, order: .reverse)
     private var recentlyChanged: [SavedSong]
     @Query(sort: [SortDescriptor(\PracticeList.sortOrder), SortDescriptor(\PracticeList.createdAt)])
@@ -520,6 +521,8 @@ struct SavedSidebarView: View {
     }
 
     private func practice(_ song: SavedSong, jumpingTo marker: SongMarker? = nil) {
+        // The search page covers Practice, where the song is about to load.
+        if let search, search.showsPage { search.close() }
         loadingID = song.songID
         Task {
             // A newer pick's row owns the spinner by now.

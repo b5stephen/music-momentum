@@ -244,6 +244,8 @@ struct ListsView: View {
             .onChange(of: activeList, initial: true) { _, list in search?.listTarget = list }
             .onChange(of: sidebarItem) { _, item in
                 selection.removeAll()
+                // The search page covers the table the list would show in.
+                if let search, search.showsPage { search.close() }
                 if item == .practiced { practicedSort = Self.newestFirst }
             }
     }

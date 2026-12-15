@@ -8,7 +8,7 @@ import MusicKit
 
 /// A row of the quick results under the Mac's search field.
 enum QuickResult: Identifiable {
-    case resume([LibraryPage])
+    case resume(MacSongSearch.Place)
     case saved(SavedSong)
     case song(Song)
     case album(Album)

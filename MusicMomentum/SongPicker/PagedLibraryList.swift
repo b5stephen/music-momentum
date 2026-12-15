@@ -16,6 +16,9 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
     var layout: Layout = .rows
     /// False for a collection whose `nextBatch()` can't be trusted.
     var pages = true
+    /// What Return does on a row reached with the Mac's arrow keys. Rows
+    /// only: ↑ and ↓ have no one way through a grid.
+    var target: (Item) -> PickerRow.Target? = { _ in nil }
     let load: () async throws -> MusicItemCollection<Item>
     @ViewBuilder let header: () -> Header
     @ViewBuilder let row: (Item) -> Row
@@ -93,6 +96,9 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
             .pickerRows()
         }
         .listStyle(.plain)
+        .arrowKeyRows((items.map(Array.init) ?? []).compactMap { item in
+            target(item).map { PickerRow(id: item.id, target: $0) }
+        })
     }
 
     #if os(macOS)
@@ -158,13 +164,14 @@ extension PagedLibraryList where Header == EmptyView {
         emptyMessage: String,
         layout: Layout = .rows,
         pages: Bool = true,
+        target: @escaping (Item) -> PickerRow.Target? = { _ in nil },
         load: @escaping () async throws -> MusicItemCollection<Item>,
         @ViewBuilder row: @escaping (Item) -> Row
     ) {
         self.init(
             shelf: shelf,
             emptyTitle: emptyTitle, emptyMessage: emptyMessage,
-            layout: layout, pages: pages, load: load,
+            layout: layout, pages: pages, target: target, load: load,
             header: { EmptyView() }, row: row
         )
     }

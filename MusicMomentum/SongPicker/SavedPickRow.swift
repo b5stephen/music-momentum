@@ -58,6 +58,7 @@ struct SavedPickRow: View {
         .onTapGesture(count: 2) { open(confirming: true) }
         .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })
         .accessibilityAddTraits(.isButton)
+        .pickerRowWidth()
         #else
         HStack(spacing: 4) {
             Button {
@@ -78,6 +79,7 @@ struct SavedPickRow: View {
     private func open(confirming: Bool) {
         isLoading = true
         isMissing = false
+        if !confirming { picked?.pick(saved: song) }
         Task {
             let found = try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
             isLoading = false
@@ -87,9 +89,9 @@ struct SavedPickRow: View {
             }
             if confirming {
                 onSelect(found)
-            } else {
+            } else if picked?.savedID == song.songID {
+                // Unless another row was picked during the lookup.
                 picked?.song = found
-                picked?.savedID = song.songID
             }
         }
     }
@@ -101,9 +103,17 @@ private struct SavedPickRowLabel: View {
     let isLoading: Bool
     let isMissing: Bool
 
+    @Environment(\.groundForeground) private var groundForeground
+
+    #if os(macOS)
+    private static let artworkSide = SongRow.artworkSide
+    #else
+    private static let artworkSide: CGFloat = 38
+    #endif
+
     var body: some View {
         HStack(spacing: 12) {
-            SavedSongArtwork(song: song, side: 38, isLoading: isLoading)
+            SavedSongArtwork(song: song, side: Self.artworkSide, isLoading: isLoading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title)
                     .font(.body)
@@ -124,7 +134,7 @@ private struct SavedPickRowLabel: View {
             Text("\(song.percent)%")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Color.accentText)
+                .foregroundStyle(groundForeground ?? .accentText)
         }
         .contentShape(Rectangle())
     }

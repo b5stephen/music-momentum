@@ -40,8 +40,20 @@ final class MacSongSearch {
     }
     private(set) var highlighted: QuickResult.ID?
     private var chosen = false
-    /// The page a pick was made from, which the next search can go back to.
-    private(set) var resumePath: [LibraryPage] = []
+    /// The page last closed, by a pick or not, which the next search can go
+    /// back to.
+    private(set) var resume: Place?
+
+    /// Results, or a page opened from them or from browsing.
+    struct Place {
+        let term: String
+        let path: [LibraryPage]
+
+        var title: String {
+            path.last?.title ?? "Results for \u{201C}\(term.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}"
+        }
+    }
+
     /// Saved from these results, so they keep their row and show it as saved
     /// rather than jumping to the Saved group under the pointer.
     private(set) var savedHere: Set<String> = []
@@ -62,7 +74,7 @@ final class MacSongSearch {
             navigator.searchTerm = newValue
             navigator.path.removeAll()
             navigator.picked.clear()
-            resumePath = []
+            resume = nil
             savedHere = []
             chosen = false
             if !showsPage { isQuickOpen = true }
@@ -96,7 +108,7 @@ final class MacSongSearch {
     func showPage(path: [LibraryPage] = []) {
         navigator.picked.clear()
         navigator.path = path
-        resumePath = []
+        resume = nil
         isQuickOpen = false
         showsPage = true
         blurField()
@@ -104,7 +116,9 @@ final class MacSongSearch {
 
     /// Back to the screen, without picking.
     func close() {
-        if !navigator.path.isEmpty { resumePath = navigator.path }
+        if showsPage, navigator.isSearching || !navigator.path.isEmpty {
+            resume = Place(term: navigator.searchTerm, path: navigator.path)
+        }
         isQuickOpen = false
         showsPage = false
         navigator.searchTerm = ""
@@ -142,6 +156,9 @@ final class MacSongSearch {
         case .showAll:
             showPage()
             return true
+        case .up where showsPage, .down where showsPage:
+            navigator.picked.move(by: key == .up ? -1 : 1)
+            return true
         case .up, .down:
             guard isQuickOpen, !items.isEmpty else { return false }
             let index = items.firstIndex { $0.id == highlighted }
@@ -155,11 +172,15 @@ final class MacSongSearch {
             return true
         case .open:
             if showsPage, !isQuickOpen {
-                blurField()
+                openPicked()
                 return true
             }
             guard isQuickOpen, let item = items.first(where: { $0.id == highlighted }) else { return false }
             open(item)
+            return true
+        case .save where showsPage:
+            let picked = navigator.picked
+            if picked.savedID == nil, let song = picked.song, !wasSavedHere(song.id.rawValue) { save(song) }
             return true
         case .save:
             guard isQuickOpen, case .song(let song)? = items.first(where: { $0.id == highlighted }),
@@ -169,10 +190,28 @@ final class MacSongSearch {
         }
     }
 
+    /// Return on the page: the row picked, or with none the first one, so a
+    /// second Return opens it.
+    private func openPicked() {
+        blurField()
+        let picked = navigator.picked
+        if let song = picked.song {
+            pick(song)
+        } else if case .saved(let saved)? = picked.row?.target {
+            open(.saved(saved))
+        } else if let page = picked.page {
+            navigator.path.append(page)
+        } else {
+            picked.move(by: 1)
+        }
+    }
+
     /// A row's Return or click.
     func open(_ item: QuickResult) {
         switch item {
-        case .resume(let path): showPage(path: path)
+        case .resume(let place):
+            navigator.searchTerm = place.term
+            showPage(path: place.path)
         case .song(let song): pick(song)
         case .saved(let saved):
             Task {

@@ -15,6 +15,9 @@ import SwiftUI
 /// when given, sits under the page and takes the way back from the header.
 struct MacSearchPage<Footer: View>: View {
     let search: MacSongSearch
+    /// Laid over a cover's mesh, which can be bright enough to lose the
+    /// rows' small secondary text.
+    var shade: Color?
     @ViewBuilder var footer: Footer
 
     var body: some View {
@@ -59,7 +62,10 @@ struct MacSearchPage<Footer: View>: View {
                 .padding(.vertical, 10)
             }
         }
+        .background { shade?.ignoresSafeArea() }
         .pickerEnvironment(navigator)
+        // A pick left on another page would be opened by Return unseen.
+        .onChange(of: navigator.path) { navigator.picked.clear() }
     }
 
     /// Esc, once the field has let go of it.
@@ -95,6 +101,41 @@ extension MacSearchPage where Footer == EmptyView {
     }
     .macSearchPicking(search)
     .modelContainer(container)
+}
+
+@MainActor
+private func previewOver(red: Double, green: Double, blue: Double, picking: String? = nil) -> some View {
+    let container = try! AppSchema.inMemoryContainer()
+    let context = container.mainContext
+    SavedSong.save(songID: "1", title: "Blue in Green", artistName: "Miles Davis", artworkData: nil, speed: 0.55, in: context)
+    SavedSong.save(songID: "2", title: "Blue Bossa", artistName: "Joe Henderson", artworkData: nil, speed: 0.8, in: context)
+    SavedSong.save(songID: "3", title: "Blue Train", artistName: "John Coltrane", artworkData: nil, speed: 0.7, in: context)
+    let search = MacSongSearch()
+    search.term = "blue"
+    search.navigator.picked.savedID = picking
+    let palette = ArtworkPalette(cover: OKLCH(red: red, green: green, blue: blue))
+    return MacSearchPage(search: search, shade: palette.searchShade) {
+        LoadedSongLabel(title: "Slow Burn Avenue", artist: "The Kettle Lines", artwork: nil, percent: 60)
+    }
+    .macSearchPicking(search)
+    .modifier(ArtworkGround(palette: palette, isPlaying: false))
+    .modelContainer(container)
+}
+
+#Preview("Over gold", traits: .fixedLayout(width: 900, height: 440)) {
+    previewOver(red: 0.95, green: 0.75, blue: 0.2)
+}
+
+#Preview("Over orange", traits: .fixedLayout(width: 900, height: 440)) {
+    previewOver(red: 0.95, green: 0.4, blue: 0.2)
+}
+
+#Preview("Over a pale cover", traits: .fixedLayout(width: 900, height: 440)) {
+    previewOver(red: 0.85, green: 0.85, blue: 0.82)
+}
+
+#Preview("Wide, a row picked", traits: .fixedLayout(width: 1280, height: 440)) {
+    previewOver(red: 0.18, green: 0.42, blue: 0.45, picking: "3")
 }
 
 #Preview("Results", traits: .fixedLayout(width: 900, height: 640)) {
