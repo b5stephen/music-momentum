@@ -70,7 +70,7 @@ struct MacWindow: View {
         ))
         .frame(minWidth: Self.minWindowSize.width, minHeight: Self.minWindowSize.height)
         .environment(\.showMainWindowMode, .init { show($0) })
-        .onAppear {
+        .onAppear { [search] in
             TextFieldFocus.install()
             PlaybackKeys.install()
             PlaybackKeys.searchPage = { [weak search] key in search?.showsPage == true && search?.handle(key) == true }
