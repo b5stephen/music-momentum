@@ -34,7 +34,7 @@ struct SavedPickRow: View {
 
     private var actions: SongActions {
         SongActions(saved: song) { [song] in
-            try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
+            try? await SongLookup.song(saved: song)
         }
     }
 
@@ -46,7 +46,7 @@ struct SavedPickRow: View {
             label
             if pick != nil, isHovered || picked?.savedID == song.songID {
                 SongQuickActions(saved: song) { [song] in
-                    try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
+                    try? await SongLookup.song(saved: song)
                 }
             }
         }
@@ -80,7 +80,7 @@ struct SavedPickRow: View {
         isMissing = false
         if !confirming { picked?.pick(saved: song) }
         Task {
-            let found = try? await SongLookup.song(libraryID: song.songID, catalogID: song.catalogID)
+            let found = try? await SongLookup.song(saved: song)
             isLoading = false
             guard let found else {
                 isMissing = true

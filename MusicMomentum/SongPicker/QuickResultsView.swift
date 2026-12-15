@@ -299,7 +299,7 @@ private struct QuickResultRow: View {
         case .saved(let saved):
             if isHighlighted {
                 SongQuickActions(saved: saved, showsKeys: true) {
-                    try? await SongLookup.song(libraryID: saved.songID, catalogID: saved.catalogID)
+                    try? await SongLookup.song(saved: saved)
                 }
             } else {
                 Text("\(saved.percent)%")

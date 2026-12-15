@@ -25,6 +25,11 @@ final class SavedSong {
     /// stops resolving the moment the user removes the song from their
     /// library. `nil` for a self-imported track with no catalog counterpart.
     var catalogID: String?
+    /// The catalog ID of the release on the library song's own album, which
+    /// `catalogID`, Apple's match for it, needn't be. Loaded in its place
+    /// where the library ID doesn't resolve. `nil` until a device with the song
+    /// in its library has looked, and when no release is on that album.
+    var releaseID: String?
     var speed: Double = 1.0
     var title: String = ""
     var artistName: String = ""
@@ -68,10 +73,6 @@ final class SavedSong {
         guard let artworkData else { return nil }
         return try? JSONDecoder().decode(Artwork.self, from: artworkData)
     }
-
-    var hasPortableArtwork: Bool {
-        artwork?.webURL(side: 48) != nil
-    }
 }
 
 // MARK: - Storage
@@ -90,7 +91,9 @@ extension SavedSong {
         let byCatalog = FetchDescriptor<SavedSong>(
             predicate: #Predicate { $0.catalogID == wanted || $0.songID == catalogID }
         )
-        return try? context.fetch(byCatalog).first
+        if let song = try? context.fetch(byCatalog).first { return song }
+        let byRelease = FetchDescriptor<SavedSong>(predicate: #Predicate { $0.releaseID == wanted })
+        return try? context.fetch(byRelease).first
     }
 
     static func find(song: Song, in context: ModelContext) -> SavedSong? {
@@ -101,7 +104,7 @@ extension SavedSong {
     func matches(songID: String, catalogID: String?) -> Bool {
         if self.songID == songID { return true }
         guard let catalogID else { return false }
-        return self.catalogID == catalogID || self.songID == catalogID
+        return self.catalogID == catalogID || self.songID == catalogID || releaseID == catalogID
     }
 
     func matches(_ song: Song) -> Bool {
@@ -128,7 +131,9 @@ extension SavedSong {
             existing.title = title
             existing.artistName = artistName
             existing.artworkData = artworkData
-            existing.catalogID = catalogID
+            // Loaded by its release, the song only knows that ID, and losing
+            // Apple's match would leave other library copies unrecognised.
+            if catalogID == nil || catalogID != existing.releaseID { existing.catalogID = catalogID }
             song = existing
         } else {
             song = SavedSong(
@@ -194,6 +199,21 @@ extension SavedSong {
         try? context.save()
     }
 
+    /// Leaves the dates alone, as `setArtwork` does. Does nothing when another
+    /// song is already saved as that release: loaded by it, this one would
+    /// come up with the other's speed and markers.
+    static func setRelease(_ releaseID: String, for song: SavedSong, in context: ModelContext) {
+        guard song.releaseID != releaseID else { return }
+        let id = song.persistentModelID
+        let wanted: String? = releaseID
+        let taken = FetchDescriptor<SavedSong>(predicate: #Predicate {
+            $0.songID == releaseID || $0.catalogID == wanted || $0.releaseID == wanted
+        })
+        guard let others = try? context.fetch(taken), others.allSatisfy({ $0.persistentModelID == id }) else { return }
+        song.releaseID = releaseID
+        try? context.save()
+    }
+
     /// Folds rows sharing a `songID` into the most recently edited one, whose
     /// speed is the one the user chose last, keeping every marker and the
     /// latest practice. The survivor has to be chosen from synced
@@ -214,6 +234,7 @@ extension SavedSong {
                     keeper.practicedAt = practiced
                 }
                 if keeper.catalogID == nil { keeper.catalogID = duplicate.catalogID }
+                if keeper.releaseID == nil { keeper.releaseID = duplicate.releaseID }
                 if keeper.artworkData == nil { keeper.artworkData = duplicate.artworkData }
                 for marker in duplicate.markers ?? [] { marker.song = keeper }
                 // An entry whose list hasn't synced yet moves too: deleting it

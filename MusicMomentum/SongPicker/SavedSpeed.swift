@@ -22,7 +22,7 @@ struct SavedSpeed: View {
         if let catalogID = song.catalogID {
             let wanted: String? = catalogID
             _matches = Query(filter: #Predicate<SavedSong> {
-                $0.songID == songID || $0.songID == catalogID || $0.catalogID == wanted
+                $0.songID == songID || $0.songID == catalogID || $0.catalogID == wanted || $0.releaseID == wanted
             })
         } else {
             _matches = Query(filter: #Predicate<SavedSong> { $0.songID == songID })

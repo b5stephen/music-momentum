@@ -217,7 +217,7 @@ final class MacSongSearch {
         case .song(let song): pick(song)
         case .saved(let saved):
             Task {
-                guard let song = try? await SongLookup.song(libraryID: saved.songID, catalogID: saved.catalogID) else {
+                guard let song = try? await SongLookup.song(saved: saved) else {
                     navigator.failure = "\u{201C}\(saved.title)\u{201D} isn't in your library any more."
                     return
                 }

@@ -363,7 +363,7 @@ final class PlaybackController {
         let generation = beginLoad()
         let song: Song?
         do {
-            song = try await SongLookup.song(libraryID: saved.songID, catalogID: saved.catalogID)
+            song = try await SongLookup.song(saved: saved)
         } catch {
             guard generation == loadGeneration else { return false }
             throw error

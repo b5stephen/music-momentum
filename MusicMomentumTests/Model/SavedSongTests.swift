@@ -119,6 +119,57 @@ struct SavedSongTests {
         #expect(songs[0].speed == 0.5)
     }
 
+    /// Another device loads the release on the song's own album, under an ID
+    /// that is neither of the two it was saved with.
+    @Test("A song loaded by its release finds the one saved from the library")
+    func findsByReleaseID() throws {
+        let saved = save("i.1", catalogID: "185717604")
+        SavedSong.setRelease("890507696", for: saved, in: context)
+
+        #expect(SavedSong.find(songID: "890507696", catalogID: "890507696", in: context) === saved)
+        #expect(saved.matches(songID: "890507696", catalogID: "890507696"))
+        #expect(SavedSong.find(songID: "185717604", catalogID: "185717604", in: context) === saved)
+        #expect(!saved.matches(songID: "i.2", catalogID: nil))
+    }
+
+    @Test("Saving a song loaded by its release updates it and keeps Apple's match")
+    func reSaveByReleaseKeepsMatch() throws {
+        SavedSong.setRelease("890507696", for: save("i.1", catalogID: "185717604"), in: context)
+        save("890507696", catalogID: "890507696", speed: 0.5)
+
+        let songs = try allSongs()
+        #expect(songs.count == 1)
+        #expect(songs[0].songID == "i.1")
+        #expect(songs[0].speed == 0.5)
+        #expect(songs[0].catalogID == "185717604")
+        #expect(songs[0].releaseID == "890507696")
+    }
+
+    @Test("A release saved as a song of its own isn't given to another")
+    func releaseAlreadySaved() {
+        let library = save("i.1", catalogID: "185717604", speed: 0.6)
+        let catalog = save("890507696", catalogID: "890507696", speed: 0.9)
+
+        SavedSong.setRelease("890507696", for: library, in: context)
+
+        #expect(library.releaseID == nil)
+        #expect(SavedSong.find(songID: "890507696", catalogID: "890507696", in: context) === catalog)
+    }
+
+    @Test("Setting the release keeps both dates, and may match the song's own ID")
+    func settingReleaseKeepsDates() {
+        let song = save("i.1", catalogID: "1")
+        let when = Date.now.addingTimeInterval(-300)
+        song.lastPracticed = when
+        song.practicedAt = when
+
+        SavedSong.setRelease("1", for: song, in: context)
+
+        #expect(song.releaseID == "1")
+        #expect(song.lastPracticed == when)
+        #expect(song.practicedAt == when)
+    }
+
     /// The rule behind `SavedSongsView.add`.
     @Test("Adding an already-saved song keeps its tuned speed")
     func addingExistingSongKeepsSpeed() throws {
@@ -255,6 +306,19 @@ struct SavedSongTests {
         #expect(merged.catalogID == "1440857781")
         #expect(merged.sortedMarkers.map(\.name) == ["Intro", "Solo"])
         #expect(try context.fetch(FetchDescriptor<SongMarker>()).count == 2)
+    }
+
+    @Test("Merging keeps a release only the older copy had")
+    func mergeKeepsRelease() throws {
+        insertDuplicate("i.1", speed: 0.5, lastPracticed: .now.addingTimeInterval(-60)).releaseID = "890507696"
+        insertDuplicate("i.1", speed: 0.8, lastPracticed: .now)
+
+        SavedSong.mergeDuplicates(in: context)
+
+        let songs = try allSongs()
+        #expect(songs.count == 1)
+        #expect(songs[0].speed == 0.8)
+        #expect(songs[0].releaseID == "890507696")
     }
 
     @Test("Merging keeps the latest practice from either copy")
