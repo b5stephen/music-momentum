@@ -4,6 +4,7 @@
 //
 
 import MusicKit
+import SwiftData
 import SwiftUI
 
 /// A page pushed onto the song picker's stack, from Your Library, from
@@ -209,6 +210,8 @@ struct LibraryPageView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(true)
+                .pickerRowInsets()
+                .pickerRowWidth()
             }
         }
     }
@@ -386,6 +389,45 @@ private func sampleArtists(_ names: [String]) -> [Artist] {
     .background(palette.searchShade)
     .pickerEnvironment(navigator)
     .modifier(ArtworkGround(palette: palette, isPlaying: false))
+    .task {
+        try? await Task.sleep(for: .milliseconds(300))
+        _ = navigator.picked.move(.down)
+        _ = navigator.picked.move(.down)
+    }
+}
+
+private func sampleSongs(_ songs: [(title: String, artist: String, seconds: Int)]) -> [Song] {
+    let items = songs.enumerated().map { index, song in
+        [
+            "id": "\(index)", "type": "songs",
+            "attributes": [
+                "name": song.title, "artistName": song.artist, "albumName": "Sample Album",
+                "durationInMillis": song.seconds * 1000, "genreNames": ["Jazz"],
+            ] as [String: Any],
+        ] as [String: Any]
+    }
+    let data = try! JSONSerialization.data(withJSONObject: items)
+    return try! JSONDecoder().decode([Song].self, from: data)
+}
+
+#Preview("Songs", traits: .fixedLayout(width: 1100, height: 460)) {
+    let songs = sampleSongs([
+        ("Blue Bossa", "Joe Henderson", 483), ("Copper Wire", "Ada & the Static", 201),
+        ("Harbour Lights", "Mara Ellis", 244), ("Night Ferry", "Low Tide Club", 312),
+        ("Paper Moons", "June Okafor", 187), ("Slow Burn Avenue", "The Kettle Lines", 266),
+    ])
+    let navigator = PickerNavigator()
+    let palette = ArtworkPalette(cover: OKLCH(red: 0.18, green: 0.42, blue: 0.45))
+    return PagedLibraryList(shelf: "songs", emptyTitle: "", emptyMessage: "", target: { .song($0) }) {
+        MusicItemCollection(songs)
+    } row: { song in
+        SongPickerRow(song: song, onSelect: { _ in }) { SongRow(song: song, detail: .artistAndAlbum) }
+    }
+    .frame(width: 1100, height: 460)
+    .background(palette.searchShade)
+    .pickerEnvironment(navigator)
+    .modifier(ArtworkGround(palette: palette, isPlaying: false))
+    .modelContainer(try! AppSchema.inMemoryContainer())
     .task {
         try? await Task.sleep(for: .milliseconds(300))
         _ = navigator.picked.move(.down)

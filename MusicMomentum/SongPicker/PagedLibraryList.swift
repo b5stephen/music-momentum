@@ -69,34 +69,33 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
     private var isRound: Bool { layout == .roundCovers }
 
     private var rows: some View {
-        List {
-            Group {
-                header()
+        PickerRowList {
+            header()
+                .pickerRowInsets()
+                .listRowSeparator(.hidden)
+            if let items {
+                ForEach(items) { row($0) }
+                if pages, items.hasNextBatch {
+                    // Rows are built lazily, so this only fetches once the
+                    // user scrolls to it.
+                    VStack(spacing: 12) {
+                        SkeletonRow().opacity(0.5)
+                        SkeletonRow().opacity(0.25)
+                    }
+                    .pickerRowInsets()
                     .listRowSeparator(.hidden)
-                if let items {
-                    ForEach(items) { row($0) }
-                    if pages, items.hasNextBatch {
-                        // Rows are built lazily, so this only fetches once the
-                        // user scrolls to it.
-                        VStack(spacing: 12) {
-                            SkeletonRow().opacity(0.5)
-                            SkeletonRow().opacity(0.25)
-                        }
-                        .listRowSeparator(.hidden)
-                        .task(id: items.count) { await loadMore() }
-                    }
-                } else {
-                    ForEach(0..<5, id: \.self) { index in
-                        SkeletonRow()
-                            .opacity(1 - Double(index) * 0.18)
-                            .listRowSeparator(.hidden)
-                    }
-                    .accessibilityLabel("Loading \(shelf)")
+                    .task(id: items.count) { await loadMore() }
                 }
+            } else {
+                ForEach(0..<5, id: \.self) { index in
+                    SkeletonRow()
+                        .opacity(1 - Double(index) * 0.18)
+                        .pickerRowInsets()
+                        .listRowSeparator(.hidden)
+                }
+                .accessibilityLabel("Loading \(shelf)")
             }
-            .pickerRows()
         }
-        .listStyle(.plain)
         .arrowKeyRows(targets)
     }
 
@@ -131,8 +130,8 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
                 }
                 #if os(macOS)
                 // As an adaptive grid counts them.
-                .onGeometryChange(for: Int.self) {
-                    max(1, Int(($0.size.width + Self.coverSpacing) / (Self.coverMinimum + Self.coverSpacing)))
+                .onGeometryChange(for: Int.self) { [minimum = Self.coverMinimum, spacing = Self.coverSpacing] in
+                    max(1, Int(($0.size.width + spacing) / (minimum + spacing)))
                 } action: { columnCount = $0 }
                 #endif
             }

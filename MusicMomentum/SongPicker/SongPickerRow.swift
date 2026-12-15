@@ -157,8 +157,7 @@ struct SongPickerRow<Label: View>: View {
                 SongQuickActions(song: song)
             }
         }
-        .padding(.vertical, 2)
-        .padding(.horizontal, 6)
+        .pickerRowInsets()
         .background(.primary.opacity(picked?.song?.id == song.id ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
         .contentShape(.rect)
         .onHover { isHovered = $0 }

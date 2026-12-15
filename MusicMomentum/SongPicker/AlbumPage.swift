@@ -51,6 +51,8 @@ struct AlbumPage: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(true)
+                .pickerRowInsets()
+                .pickerRowWidth()
             }
         }
     }

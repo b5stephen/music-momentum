@@ -155,11 +155,14 @@ struct MacWindow: View {
                 if search.showsPage {
                     MacSearchPage(search: search, shade: palette?.searchShade) {
                         if let song = controller.selectedSong {
-                            LoadedSongLabel(
+                            LoadedSongStrip(
                                 title: song.title,
                                 artist: song.artistName,
                                 artwork: song.artwork,
-                                percent: Int((controller.playbackRate * 100).rounded())
+                                percent: Int((controller.playbackRate * 100).rounded()),
+                                isPlaying: controller.isPlaying,
+                                errorMessage: controller.errorMessage,
+                                playPause: { controller.togglePlayPause() }
                             )
                         }
                     }

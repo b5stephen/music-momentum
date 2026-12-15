@@ -44,6 +44,15 @@ extension View {
         #endif
     }
 
+    /// A Mac row's own margin, inside its highlight; a List has its own.
+    func pickerRowInsets() -> some View {
+        #if os(macOS)
+        padding(.vertical, 2).padding(.horizontal, 6)
+        #else
+        self
+        #endif
+    }
+
     /// Stops a Mac row's speed and length drifting a wide window's width from
     /// its title. On the row, not its list, whose scroller would come too.
     func pickerRowWidth() -> some View {

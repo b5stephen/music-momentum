@@ -86,27 +86,12 @@ struct SongSearchResults: View {
         .task(id: trimmed) { await search() }
     }
 
-    /// A `List` on iOS. On the Mac, sections appearing and filling as the
-    /// two searches land crashed SwiftUI's AppKit-backed list mid-diff
-    /// (`TableViewListCore_Mac2`), so the Mac lays the rows out itself.
-    @ViewBuilder
     private var results: some View {
-        #if os(macOS)
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
-                sections
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-        }
-        .arrowKeyRows(
-            savedMatches.map { PickerRow(id: $0.id, target: .saved($0)) }
-                + (libraryMatches + shownCatalogMatches).map { PickerRow(id: $0.id, target: .song($0)) }
-        )
-        #else
-        List { Group { sections }.pickerRows() }
-            .listStyle(.plain)
-        #endif
+        PickerRowList { sections }
+            .arrowKeyRows(
+                savedMatches.map { PickerRow(id: $0.id, target: .saved($0)) }
+                    + (libraryMatches + shownCatalogMatches).map { PickerRow(id: $0.id, target: .song($0)) }
+            )
     }
 
     @ViewBuilder
