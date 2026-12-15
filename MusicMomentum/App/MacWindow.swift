@@ -72,7 +72,7 @@ struct MacWindow: View {
         .environment(\.showMainWindowMode, .init { show($0) })
         .onAppear {
             TextFieldFocus.install()
-            ABEndKey.install()
+            PlaybackKeys.install()
             miniPlayer.showMode = { show($0) }
             search.load = { song in Task { await controller.select(song: song) } }
             search.saveSong = { [modelContext] song in _ = SavedSong.findOrSave(song: song, in: modelContext) }

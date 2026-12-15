@@ -13,7 +13,8 @@ import SwiftUI
 /// Single keys (Space, the arrows, Return, Esc, A, L, M, ⇧M, S, 1-9) are plain menu key equivalents, not
 /// `.onKeyPress`, so they work wherever focus is and Space never presses a
 /// focused button. On the Mac the menu sees a key before a text field does,
-/// so `TextFieldFocus` hands them to a field being edited; on iOS,
+/// so `TextFieldFocus` hands them to a field being edited, but a list takes
+/// Space before the menu, so `PlaybackKeys` answers that one; on iOS,
 /// `KeyCommandPriority` stops putting Space and the arrows first while one is.
 /// The sheets are shut out separately: an
 /// item is disabled while one is up.
@@ -83,6 +84,9 @@ struct AppCommands: Commands {
             Button(practice?.isPlaying == true ? "Pause" : "Play") { practice?.playPause() }
                 .keyboardShortcut(.space, modifiers: [])
                 .disabled(!canPractise)
+            #if os(macOS)
+            let _ = PlaybackKeys.playPause = canPractise ? practice?.playPause : nil
+            #endif
             Button("Back 10 Seconds") { practice?.skip(-10) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
                 .disabled(!canSeek)
@@ -123,7 +127,7 @@ struct AppCommands: Commands {
                 .keyboardShortcut("b", modifiers: [])
                 .disabled(!canSeek || practice?.abStep != .setEnd)
             #else
-            let _ = ABEndKey.action = canSeek && practice?.abStep == .setEnd ? practice?.pressAB : nil
+            let _ = PlaybackKeys.setLoopEnd = canSeek && practice?.abStep == .setEnd ? practice?.pressAB : nil
             #endif
             Button("Discard A\u{2013}B Loop") { practice?.discardAB() }
                 .keyboardShortcut(.escape, modifiers: [])

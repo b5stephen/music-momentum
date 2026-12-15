@@ -330,10 +330,28 @@ final class PlaybackController {
             // A fresh queue doesn't carry the old one's repeat mode over.
             applyRepeatMode()
         } catch {
+            let message = await Self.needsPrivacyNotice() ? Self.privacyNoticeMessage
+                : "Couldn't load that track: \(error.localizedDescription)"
             guard generation == loadGeneration else { return }
-            errorMessage = "Couldn't load that track: \(error.localizedDescription)"
+            errorMessage = message
         }
     }
+
+    /// Until Apple Music's privacy notice is accepted on this device, every
+    /// load and play fails with a bare MPMusicPlayerControllerErrorDomain 6,
+    /// while search and authorisation look fine. Only the Music app can show
+    /// the notice, and only the subscription check names it as the cause.
+    private static func needsPrivacyNotice() async -> Bool {
+        do {
+            _ = try await MusicSubscription.current
+            return false
+        } catch {
+            return error as? MusicSubscription.Error == .privacyAcknowledgementRequired
+        }
+    }
+
+    private static let privacyNoticeMessage =
+        "Apple Music can't play until you accept its privacy notice. Open the Music app, accept it, then try again."
 
     /// Throws rather than setting `errorMessage`: a failed lookup leaves the
     /// player untouched, so the message belongs to the screen that asked,
@@ -378,7 +396,12 @@ final class PlaybackController {
                 applyRateIfPossible()
                 verifyRateStuck()
             } catch {
-                errorMessage = "Couldn't resume: \(error.localizedDescription)"
+                let generation = loadGeneration
+                let message = await Self.needsPrivacyNotice() ? Self.privacyNoticeMessage
+                    : "Couldn't resume: \(error.localizedDescription)"
+                // A song picked during the check has its own outcome to show.
+                guard generation == loadGeneration else { return }
+                errorMessage = message
             }
         }
     }
