@@ -13,28 +13,21 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
     let shelf: String
     let emptyTitle: String
     let emptyMessage: String
-    var layout: Layout = .rows
+    var layout: PickerLayout = .rows
     /// False for a collection whose `nextBatch()` can't be trusted.
     var pages = true
-    /// What Return does on a row reached with the Mac's arrow keys. Rows
-    /// only: ↑ and ↓ have no one way through a grid.
+    /// What Return does on a row reached with the Mac's arrow keys.
     var target: (Item) -> PickerRow.Target? = { _ in nil }
     let load: () async throws -> MusicItemCollection<Item>
     @ViewBuilder let header: () -> Header
     @ViewBuilder let row: (Item) -> Row
 
-    enum Layout {
-        case rows
-        /// Albums, recognised by their covers. Columns fill whatever width
-        /// the picker has: two on a phone, more in an iPad sheet or a Mac
-        /// dialog that's been widened.
-        case covers
-    }
-
     /// `nil` until the first batch lands, as distinct from empty.
     @State private var items: MusicItemCollection<Item>?
     @State private var errorMessage: String?
     @State private var isLoadingMore = false
+    /// How many covers the grid fits across, for ↑ and ↓.
+    @State private var columnCount = 1
 
     var body: some View {
         Group {
@@ -60,12 +53,20 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
             } else {
                 switch layout {
                 case .rows: rows
-                case .covers: covers
+                case .covers, .roundCovers: covers
                 }
             }
         }
         .task { await loadFirstBatch() }
     }
+
+    private var targets: [PickerRow] {
+        (items.map(Array.init) ?? []).compactMap { item in
+            target(item).map { PickerRow(id: item.id, target: $0) }
+        }
+    }
+
+    private var isRound: Bool { layout == .roundCovers }
 
     private var rows: some View {
         List {
@@ -96,9 +97,7 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
             .pickerRows()
         }
         .listStyle(.plain)
-        .arrowKeyRows((items.map(Array.init) ?? []).compactMap { item in
-            target(item).map { PickerRow(id: item.id, target: $0) }
-        })
+        .arrowKeyRows(targets)
     }
 
     #if os(macOS)
@@ -109,29 +108,43 @@ struct PagedLibraryList<Item: MusicItem & Identifiable, Header: View, Row: View>
     private static var inset: CGFloat { 20 }
     #endif
 
+    private static var coverSpacing: CGFloat { 14 }
+
     private var covers: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header()
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: Self.coverMinimum), spacing: 14, alignment: .top)],
+                    columns: [GridItem(.adaptive(minimum: Self.coverMinimum), spacing: Self.coverSpacing, alignment: .top)],
                     alignment: .leading,
                     spacing: 18
                 ) {
                     if let items {
                         ForEach(items) { row($0) }
                         if pages, items.hasNextBatch {
-                            CoverTile.placeholder()
+                            CoverTile.placeholder(isRound: isRound)
                                 .task(id: items.count) { await loadMore() }
                         }
                     } else {
-                        ForEach(0..<6, id: \.self) { _ in CoverTile.placeholder() }
+                        ForEach(0..<6, id: \.self) { _ in CoverTile.placeholder(isRound: isRound) }
                     }
                 }
+                #if os(macOS)
+                // As an adaptive grid counts them.
+                .onGeometryChange(for: Int.self) {
+                    max(1, Int(($0.size.width + Self.coverSpacing) / (Self.coverMinimum + Self.coverSpacing)))
+                } action: { columnCount = $0 }
+                #endif
             }
             .padding(.horizontal, Self.inset)
             .padding(.vertical, 12)
         }
+        .arrowKeyLines(
+            stride(from: 0, to: targets.count, by: columnCount).map {
+                Array(targets[$0..<min($0 + columnCount, targets.count)])
+            },
+            isGrid: true
+        )
     }
 
     private func loadFirstBatch() async {
@@ -162,7 +175,7 @@ extension PagedLibraryList where Header == EmptyView {
         shelf: String,
         emptyTitle: String,
         emptyMessage: String,
-        layout: Layout = .rows,
+        layout: PickerLayout = .rows,
         pages: Bool = true,
         target: @escaping (Item) -> PickerRow.Target? = { _ in nil },
         load: @escaping () async throws -> MusicItemCollection<Item>,
@@ -206,7 +219,7 @@ struct SkeletonRow: View {
 // MARK: - Previews
 
 private func albumsPreview(
-    layout: PagedLibraryList<Album, EmptyView, CoverTile>.Layout = .rows,
+    layout: PickerLayout = .rows,
     load: @escaping () async throws -> MusicItemCollection<Album>
 ) -> some View {
     NavigationStack {

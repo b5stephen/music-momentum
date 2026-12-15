@@ -19,9 +19,10 @@ enum PlaybackKeys {
     /// can't hide a menu item and keep its key, and a second item listed Set
     /// Loop End twice. Set while A waits.
     static var setLoopEnd: (@MainActor () -> Void)?
-    /// ↑, ↓, Return and ⌥Return while the search page covers Practice or the
+    /// The arrows, Return and ⌥Return while the search page covers Practice or the
     /// table, where the menus would change the speed or rename a marker of a
-    /// song that's out of sight. `false` while there's no page.
+    /// song that's out of sight. `false` while there's no page, and
+    /// for ← and → in a list, which still seek.
     static var searchPage: (@MainActor (MacSongSearch.Key) -> Bool)?
     static weak var searchWindow: NSWindow?
     private static var monitor: Any?
@@ -51,6 +52,8 @@ enum PlaybackKeys {
         return switch (event.keyCode, modifiers) {
         case (126, []): .up
         case (125, []): .down
+        case (123, []): .left
+        case (124, []): .right
         case (36, []), (76, []): .open
         case (36, .option), (76, .option): .save
         default: nil

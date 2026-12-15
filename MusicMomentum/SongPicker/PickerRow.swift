@@ -32,8 +32,13 @@ struct PickerRow {
 extension View {
     /// Goes on the scroll view or List holding the rows.
     func arrowKeyRows(_ rows: @autoclosure () -> [PickerRow]) -> some View {
+        arrowKeyLines(rows().map { [$0] })
+    }
+
+    /// For rows that sit side by side, a line at a time; see `PickedSong.lines`.
+    func arrowKeyLines(_ lines: @autoclosure () -> [[PickerRow]], isGrid: Bool = false) -> some View {
         #if os(macOS)
-        modifier(ArrowKeyRows(rows: rows()))
+        modifier(ArrowKeyLines(lines: lines(), isGrid: isGrid))
         #else
         self
         #endif
@@ -52,15 +57,16 @@ extension View {
 }
 
 #if os(macOS)
-private struct ArrowKeyRows: ViewModifier {
-    let rows: [PickerRow]
+private struct ArrowKeyLines: ViewModifier {
+    let lines: [[PickerRow]]
+    let isGrid: Bool
 
     @Environment(\.pickedSong) private var picked
 
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
-                .onChange(of: rows.map(\.key), initial: true) { picked?.setRows(rows) }
+                .onChange(of: lines.map { $0.map(\.key) }, initial: true) { picked?.setLines(lines, isGrid: isGrid) }
                 .onChange(of: picked?.moves) {
                     // Unwrapped, as the `ForEach` knows the bare ID.
                     if let id = picked?.row?.id.base as? any Hashable { proxy.scrollTo(id) }

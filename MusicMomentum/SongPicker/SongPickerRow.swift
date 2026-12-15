@@ -19,12 +19,15 @@ final class PickedSong {
     var savedID: String?
     /// An artist, playlist or shelf the arrow keys are on.
     private(set) var page: LibraryPage?
-    /// What the arrow keys move through, in order.
-    private(set) var rows: [PickerRow] = []
+    /// What the arrow keys move through, as laid out: ↑ and ↓ change line,
+    /// ← and → move along one. A list's lines hold a row each.
+    private(set) var lines: [[PickerRow]] = []
+    /// A grid's lines run on, so ← and → carry over to the next.
+    private var isGrid = false
     /// Counts the arrow keys' moves, which scroll to the pick; a click doesn't.
     private(set) var moves = 0
 
-    var row: PickerRow? { rows.first { $0.key == key } }
+    var row: PickerRow? { lines.joined().first { $0.key == key } }
 
     private var key: AnyHashable? {
         if let savedID { return savedID }
@@ -50,22 +53,50 @@ final class PickedSong {
 
     /// A song twice in a playlist is one stop: the second would find the
     /// first's place and send the next ↓ back up.
-    func setRows(_ new: [PickerRow]) {
+    func setLines(_ new: [[PickerRow]], isGrid: Bool = false) {
         var seen = Set<AnyHashable>()
-        rows = new.filter { seen.insert($0.key).inserted }
+        lines = new.map { $0.filter { seen.insert($0.key).inserted } }.filter { !$0.isEmpty }
+        self.isGrid = isGrid
         // Saving a result moves it to the Saved section; the pick goes too.
         guard savedID == nil, let song, row == nil else { return }
-        for case .saved(let saved) in rows.map(\.target) where saved.matches(song) {
+        for case .saved(let saved) in lines.joined().map(\.target) where saved.matches(song) {
             pick(saved: saved)
             return
         }
     }
 
-    func move(by step: Int) {
-        guard !rows.isEmpty else { return }
-        let index = rows.firstIndex { $0.key == key }
-        let next = index.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
-        switch rows[next].target {
+    enum Direction {
+        case up, down, left, right
+    }
+
+    /// `false` for ← and → in a list, where they're still the song's.
+    func move(_ direction: Direction) -> Bool {
+        guard let first = lines.first else { return false }
+        let isSideways = direction == .left || direction == .right
+        guard let line = lines.firstIndex(where: { $0.contains { $0.key == key } }),
+              let column = lines[line].firstIndex(where: { $0.key == key })
+        else {
+            guard !isSideways || isGrid || first.count > 1 else { return false }
+            go(to: first[0])
+            return true
+        }
+        guard !isSideways || isGrid || lines[line].count > 1 else { return false }
+
+        let next: PickerRow? = switch direction {
+        case .up where line > 0: lines[line - 1][min(column, lines[line - 1].count - 1)]
+        case .down where line + 1 < lines.count: lines[line + 1][min(column, lines[line + 1].count - 1)]
+        case .left where column > 0: lines[line][column - 1]
+        case .left where isGrid && line > 0: lines[line - 1].last
+        case .right where column + 1 < lines[line].count: lines[line][column + 1]
+        case .right where isGrid && line + 1 < lines.count: lines[line + 1].first
+        default: nil
+        }
+        if let next { go(to: next) }
+        return true
+    }
+
+    private func go(to row: PickerRow) {
+        switch row.target {
         case .song(let song): pick(song)
         case .saved(let saved): pick(saved: saved)
         case .page(let page):

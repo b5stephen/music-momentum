@@ -69,16 +69,23 @@ struct LibraryPageView: View {
             shelf: "artists",
             emptyTitle: "No artists yet",
             emptyMessage: "Artists you add to your library on this Apple ID show up here.",
+            layout: .artists,
             target: { .page(.artist($0, .library)) }
         ) {
             var request = MusicLibraryRequest<Artist>()
             request.sort(by: \.name, ascending: true)
             return try await request.response().items
         } row: { artist in
+            #if os(macOS)
+            PageTile(
+                page: .artist(artist, .library), artwork: artist.artwork, title: artist.name,
+                fallback: "music.microphone", isRound: true, initials: artist.initials
+            )
+            #else
             PickerLink(LibraryPage.artist(artist, .library)) {
                 ArtistRow(artist: artist)
             }
-            .pickerRowWidth()
+            #endif
         }
     }
 
@@ -87,7 +94,8 @@ struct LibraryPageView: View {
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Nothing by this artist is in your library on this Apple ID.",
-            layout: .covers
+            layout: .covers,
+            target: { .page(.album($0, .library)) }
         ) {
             var request = MusicLibraryRequest<Album>()
             request.filter(matching: \.artists, contains: artist)
@@ -105,7 +113,8 @@ struct LibraryPageView: View {
             shelf: "albums",
             emptyTitle: "No albums",
             emptyMessage: "Apple Music has no albums by \(artist.name).",
-            layout: .covers
+            layout: .covers,
+            target: { .page(.album($0, .catalog)) }
         ) {
             try await artist.with([.albums]).albums ?? []
         } row: { album in
@@ -118,7 +127,8 @@ struct LibraryPageView: View {
             shelf: "albums",
             emptyTitle: "No albums yet",
             emptyMessage: "Albums you add to your library on this Apple ID show up here.",
-            layout: .covers
+            layout: .covers,
+            target: { .page(.album($0, .library)) }
         ) {
             var request = MusicLibraryRequest<Album>()
             request.sort(by: \.title, ascending: true)
@@ -133,16 +143,23 @@ struct LibraryPageView: View {
             shelf: "playlists",
             emptyTitle: "No playlists yet",
             emptyMessage: "Playlists you make or follow on this Apple ID show up here.",
+            layout: .playlists,
             target: { .page(.playlist($0)) }
         ) {
             var request = MusicLibraryRequest<Playlist>()
             request.sort(by: \.name, ascending: true)
             return try await request.response().items
         } row: { playlist in
+            #if os(macOS)
+            PageTile(
+                page: .playlist(playlist), artwork: playlist.artwork, title: playlist.name,
+                subtitle: playlist.curatorName.flatMap { $0.isEmpty ? nil : $0 }, fallback: "music.note.list"
+            )
+            #else
             PickerLink(LibraryPage.playlist(playlist)) {
                 PlaylistRow(playlist: playlist)
             }
-            .pickerRowWidth()
+            #endif
         }
     }
 
@@ -213,24 +230,51 @@ struct AlbumTile: View {
     var side: CGFloat?
 
     var body: some View {
-        PickerLink(LibraryPage.album(album, source)) {
-            CoverTile(artwork: album.artwork, title: album.title, subtitle: subtitle, fallback: "square.stack", side: side)
+        PageTile(
+            page: .album(album, source), artwork: album.artwork, title: album.title,
+            subtitle: subtitle, fallback: "square.stack", side: side
+        )
+    }
+}
+
+/// A cover that opens a page, ringed while the Mac's arrow keys are on it.
+private struct PageTile: View {
+    let page: LibraryPage
+    let artwork: Artwork?
+    let title: String
+    var subtitle: String?
+    let fallback: String
+    var side: CGFloat?
+    var isRound = false
+    var initials: String?
+
+    @Environment(\.pickedSong) private var picked
+
+    var body: some View {
+        PickerLink(page) {
+            CoverTile(
+                artwork: artwork, title: title, subtitle: subtitle, fallback: fallback, side: side,
+                isPicked: picked?.page == page, isRound: isRound, initials: initials
+            )
         }
         .buttonStyle(.plain)
     }
 }
 
-private extension View {
-    /// A Mac song row's, so the highlight and the covers line up with one's.
-    func linkRowInsets() -> some View {
-        #if os(macOS)
-        padding(.vertical, 2).padding(.horizontal, 6)
-        #else
-        self
-        #endif
+#if os(macOS)
+private extension Artist {
+    /// The name's first two words', past a leading "The".
+    var initials: String {
+        SongSection.sortingName(name).split(separator: " ")
+            .compactMap { $0.first { $0.isLetter || $0.isNumber } }
+            .prefix(2)
+            .map { $0.uppercased() }
+            .joined()
     }
 }
+#endif
 
+#if os(iOS)
 private struct ArtistRow: View {
     let artist: Artist
 
@@ -240,7 +284,6 @@ private struct ArtistRow: View {
             Text(artist.name).lineLimit(1)
             Spacer(minLength: 0)
         }
-        .linkRowInsets()
         .contentShape(Rectangle())
     }
 }
@@ -262,10 +305,11 @@ private struct PlaylistRow: View {
             }
             Spacer(minLength: 0)
         }
-        .linkRowInsets()
         .contentShape(Rectangle())
     }
 }
+
+#endif
 
 private struct TrackRow: View {
     let track: Track
@@ -307,3 +351,45 @@ private struct LibraryArtwork: View {
         .clipShape(isRound ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 6)))
     }
 }
+
+// MARK: - Previews
+
+#if os(macOS)
+/// `Artist` has no public initialiser, but decodes from Apple Music's JSON.
+private func sampleArtists(_ names: [String]) -> [Artist] {
+    let items = names.enumerated().map { index, name in
+        ["id": "\(index)", "type": "artists", "attributes": ["name": name]] as [String: Any]
+    }
+    let data = try! JSONSerialization.data(withJSONObject: items)
+    return try! JSONDecoder().decode([Artist].self, from: data)
+}
+
+#Preview("Artists, one picked", traits: .fixedLayout(width: 900, height: 460)) {
+    let artists = sampleArtists([
+        "Ada & the Static", "June Okafor", "The Kettle Lines", "Low Tide Club", "Mara Ellis", "Night Ferry Orchestra",
+        "Otis Vale", "Paper Moons", "Quiet Harbour", "Rosa Lind",
+    ])
+    let navigator = PickerNavigator()
+    let palette = ArtworkPalette(cover: OKLCH(red: 0.18, green: 0.42, blue: 0.45))
+    return PagedLibraryList(
+        shelf: "artists", emptyTitle: "", emptyMessage: "", layout: .artists,
+        target: { .page(.artist($0, .library)) }
+    ) {
+        MusicItemCollection(artists)
+    } row: { artist in
+        PageTile(
+            page: .artist(artist, .library), artwork: nil, title: artist.name,
+            fallback: "music.microphone", isRound: true, initials: artist.initials
+        )
+    }
+    .frame(width: 900, height: 460)
+    .background(palette.searchShade)
+    .pickerEnvironment(navigator)
+    .modifier(ArtworkGround(palette: palette, isPlaying: false))
+    .task {
+        try? await Task.sleep(for: .milliseconds(300))
+        _ = navigator.picked.move(.down)
+        _ = navigator.picked.move(.down)
+    }
+}
+#endif

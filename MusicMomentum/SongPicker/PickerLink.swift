@@ -15,9 +15,6 @@ struct PickerLink<Label: View>: View {
     @ViewBuilder var label: Label
 
     @Environment(\.pickerNavigator) private var navigator
-    #if os(macOS)
-    @Environment(\.pickedSong) private var picked
-    #endif
 
     init(_ page: LibraryPage, @ViewBuilder label: () -> Label) {
         self.page = page
@@ -30,9 +27,7 @@ struct PickerLink<Label: View>: View {
             Button {
                 navigator.path.append(page)
             } label: {
-                label
-                    .background(.primary.opacity(picked?.page == page ? 0.14 : 0), in: .rect(cornerRadius: 6))
-                    .contentShape(.rect)
+                label.contentShape(.rect)
             }
             .buttonStyle(.plain)
         } else {

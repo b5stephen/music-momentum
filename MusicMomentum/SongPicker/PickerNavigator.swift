@@ -17,7 +17,7 @@ final class PickerNavigator {
     var path: [LibraryPage] = [] {
         // At once, so Return can't reach a row of the page just left while
         // the next one loads.
-        didSet { if path != oldValue { picked.setRows([]) } }
+        didSet { if path != oldValue { picked.setLines([]) } }
     }
     var searchTerm = ""
     let picked = PickedSong()

@@ -144,7 +144,7 @@ final class MacSongSearch {
     // MARK: - Keys
 
     enum Key {
-        case up, down, open, save, showAll, escape
+        case up, down, left, right, open, save, showAll, escape
     }
 
     /// The field's keys. `false` leaves the key to the field.
@@ -157,8 +157,10 @@ final class MacSongSearch {
             showPage()
             return true
         case .up where showsPage, .down where showsPage:
-            navigator.picked.move(by: key == .up ? -1 : 1)
+            _ = navigator.picked.move(key == .up ? .up : .down)
             return true
+        case .left, .right:
+            return showsPage && navigator.picked.move(key == .left ? .left : .right)
         case .up, .down:
             guard isQuickOpen, !items.isEmpty else { return false }
             let index = items.firstIndex { $0.id == highlighted }
@@ -202,7 +204,7 @@ final class MacSongSearch {
         } else if let page = picked.page {
             navigator.path.append(page)
         } else {
-            picked.move(by: 1)
+            _ = picked.move(.down)
         }
     }
 

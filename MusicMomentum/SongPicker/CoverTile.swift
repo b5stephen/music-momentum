@@ -16,13 +16,17 @@ struct CoverTile: View {
     /// `nil` fills the width offered, as a grid column does.
     var side: CGFloat?
     var isPicked = false
+    /// Artists are round, as everywhere in Music, with the name centred.
+    var isRound = false
+    /// In place of the fallback symbol, to tell coverless tiles apart.
+    var initials: String?
 
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: isRound ? .center : .leading, spacing: 5) {
             cover
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: isRound ? .center : .leading, spacing: 1) {
                 Text(title)
                     .font(.footnote.weight(.medium))
                     .lineLimit(1)
@@ -44,6 +48,10 @@ struct CoverTile: View {
         .accessibilityElement(children: .combine)
     }
 
+    private static func shape(isRound: Bool) -> RoundedRectangle {
+        isRound ? RoundedRectangle(cornerRadius: 999, style: .circular) : RoundedRectangle(cornerRadius: 8)
+    }
+
     private var cover: some View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
@@ -55,6 +63,10 @@ struct CoverTile: View {
                     GeometryReader { proxy in
                         ArtworkImage(artwork, width: proxy.size.width, height: proxy.size.width)
                     }
+                } else if let initials, !initials.isEmpty {
+                    Text(initials)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 } else {
                     Image(systemName: fallback)
                         .font(.title2)
@@ -62,18 +74,18 @@ struct CoverTile: View {
                 }
             }
             .overlay { Color.primary.opacity(isHovered ? 0.08 : 0) }
-            .clipShape(.rect(cornerRadius: 8))
+            .clipShape(Self.shape(isRound: isRound))
             .overlay {
                 if isPicked {
-                    RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.6), lineWidth: 2)
+                    Self.shape(isRound: isRound).strokeBorder(.primary.opacity(0.6), lineWidth: 2)
                 }
             }
     }
 
     /// A blank tile of the same size, while the shelf or grid loads.
-    static func placeholder(side: CGFloat? = nil) -> some View {
+    static func placeholder(side: CGFloat? = nil, isRound: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            RoundedRectangle(cornerRadius: 8)
+            shape(isRound: isRound)
                 .fill(.quaternary)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(width: side)
@@ -100,6 +112,7 @@ struct CoverTile: View {
     HStack(alignment: .top, spacing: 14) {
         CoverTile(artwork: nil, title: "Axis: Bold as Love", subtitle: "Jimi Hendrix", fallback: "square.stack", side: 112)
         CoverTile(artwork: nil, title: "The Sky Is Crying", subtitle: "Stevie Ray Vaughan", fallback: "square.stack", side: 112, isPicked: true)
+        CoverTile(artwork: nil, title: "Mara Ellis", side: 112, isPicked: true, isRound: true, initials: "ME")
         CoverTile.placeholder(side: 112)
     }
     .padding()

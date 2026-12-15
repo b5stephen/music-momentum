@@ -64,11 +64,10 @@ struct SongQuickActions: View {
         } label: {
             Image(systemName: "text.badge.plus")
                 .frame(width: 16)
-                .insideArtworkGround(look)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(QuickButtonStyle())
+        .buttonStyle(QuickButtonStyle(look: look))
         .outsideArtworkGround()
         .help("Add to List")
         .accessibilityLabel("Add to List")
@@ -134,12 +133,25 @@ struct SongQuickActions: View {
 /// would read as something switched on.
 private struct QuickButtonStyle: ButtonStyle {
     var isPrimary = false
+    /// For a menu's button, declared outside the ground for its items' sake:
+    /// the capsule goes back inside with the label, or on a light Mac it's
+    /// tinted black beside the others' pale ones.
+    var look: ArtworkGroundLook?
 
     @Environment(\.groundForeground) private var groundForeground
     @Environment(\.onAccent) private var onAccent
     @Environment(\.isEnabled) private var isEnabled
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
+        if let look {
+            capsule(configuration).insideArtworkGround(look)
+        } else {
+            capsule(configuration)
+        }
+    }
+
+    private func capsule(_ configuration: Configuration) -> some View {
         configuration.label
             .font(.callout.weight(isPrimary ? .semibold : .medium))
             .padding(.horizontal, 10)

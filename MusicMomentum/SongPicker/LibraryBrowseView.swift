@@ -54,9 +54,9 @@ struct LibraryBrowseView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
         }
-        .arrowKeyRows(
-            Self.shelves.map { PickerRow(id: $0.page, target: .page($0.page)) }
-                + recent.map { PickerRow(id: $0.id, target: .saved($0)) }
+        .arrowKeyLines(
+            [Self.shelves.map { PickerRow(id: $0.page, target: .page($0.page)) }]
+                + recent.map { [PickerRow(id: $0.id, target: .saved($0))] }
         )
         .modifier(RetriesRecentlyPlayed(load: loadRecentlyPlayed, scenePhase: scenePhase))
         #else
@@ -124,13 +124,8 @@ struct LibraryBrowseView: View {
     @ViewBuilder
     private var libraryRows: some View {
         #if os(macOS)
-        ForEach(Self.shelves, id: \.page) { shelf in
-            PickerLink(shelf.page) {
-                ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
-            }
-            .buttonStyle(.plain)
+        LibraryTiles(shelves: Self.shelves)
             .pickerRowWidth()
-        }
         #else
         BrowseCard {
             ForEach(Array(Self.shelves.enumerated()), id: \.element.page) { index, shelf in
@@ -320,11 +315,10 @@ private struct BrowseRowStyle: ButtonStyle {
 
 // MARK: - Shelf rows
 
+#if os(iOS)
 private struct ShelfRow: View {
     let title: LocalizedStringKey
     let systemImage: String
-
-    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -337,31 +331,27 @@ private struct ShelfRow: View {
                 }
             Text(title)
             Spacer(minLength: 8)
-            #if os(iOS)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.tertiaryLabel)
-            #endif
         }
-        #if os(macOS)
-        .padding(.vertical, 4)
-        .padding(.horizontal, 6)
-        .background(.primary.opacity(isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
-        .contentShape(.rect)
-        .onHover { isHovered = $0 }
-        #endif
         .accessibilityElement(children: .combine)
     }
 }
+#endif
 
-/// Your Library's four shelves across one row on a wide page, as Music's
-/// Library tiles are. Beside the card they're glass, as the list chips
+/// Your Library's four shelves across one row on the Mac and a wide iPad
+/// page, as Music's Library tiles are. Beside the card they're glass, as the list chips
 /// are, since a system fill over the cover's glow read as disabled.
 private struct LibraryTiles: View {
     let shelves: [LibraryBrowseView.Shelf]
 
     @Environment(\.pickerClearsRows) private var clears
     @Environment(\.pickerNavigator) private var navigator
+    #if os(macOS)
+    @Environment(\.pickedSong) private var picked
+    @State private var hovered: LibraryPage?
+    #endif
 
     var body: some View {
         HStack(spacing: 12) {
@@ -377,8 +367,13 @@ private struct LibraryTiles: View {
         // In the tab the tiles are cards of their own on the grouped
         // ground, edge to edge with the cards below: inside a card they
         // were boxes in a box.
+        #if os(macOS)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        #else
         .padding(.horizontal, clears ? 20 : 16)
         .padding(.bottom, 4)
+        #endif
     }
 
     private func tile(_ shelf: LibraryBrowseView.Shelf) -> some View {
@@ -394,15 +389,23 @@ private struct LibraryTiles: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
+        #if os(macOS)
+        .background(
+            .primary.opacity(picked?.page == shelf.page ? 0.18 : hovered == shelf.page ? 0.12 : 0.07),
+            in: .rect(cornerRadius: 12)
+        )
+        .contentShape(.rect(cornerRadius: 12))
+        .onHover { hovered = $0 ? shelf.page : hovered == shelf.page ? nil : hovered }
+        #else
         .tileSurface(clears: clears)
         .contentShape(.rect(cornerRadius: 16))
-        #if os(iOS)
         .hoverEffect(.highlight)
         #endif
         .accessibilityElement(children: .combine)
     }
 }
 
+#if os(iOS)
 private extension View {
     @ViewBuilder
     func tileSurface(clears: Bool) -> some View {
@@ -413,6 +416,8 @@ private extension View {
         }
     }
 }
+
+#endif
 
 // MARK: - Recently played
 

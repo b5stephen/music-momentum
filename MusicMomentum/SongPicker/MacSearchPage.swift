@@ -104,14 +104,14 @@ extension MacSearchPage where Footer == EmptyView {
 }
 
 @MainActor
-private func previewOver(red: Double, green: Double, blue: Double, picking: String? = nil) -> some View {
+private func previewOver(red: Double, green: Double, blue: Double, term: String = "blue", picking: String? = nil) -> some View {
     let container = try! AppSchema.inMemoryContainer()
     let context = container.mainContext
     SavedSong.save(songID: "1", title: "Blue in Green", artistName: "Miles Davis", artworkData: nil, speed: 0.55, in: context)
     SavedSong.save(songID: "2", title: "Blue Bossa", artistName: "Joe Henderson", artworkData: nil, speed: 0.8, in: context)
     SavedSong.save(songID: "3", title: "Blue Train", artistName: "John Coltrane", artworkData: nil, speed: 0.7, in: context)
     let search = MacSongSearch()
-    search.term = "blue"
+    search.term = term
     search.navigator.picked.savedID = picking
     let palette = ArtworkPalette(cover: OKLCH(red: red, green: green, blue: blue))
     return MacSearchPage(search: search, shade: palette.searchShade) {
@@ -119,6 +119,8 @@ private func previewOver(red: Double, green: Double, blue: Double, picking: Stri
     }
     .macSearchPicking(search)
     .modifier(ArtworkGround(palette: palette, isPlaying: false))
+    // A light Mac's, as the window passes on, which the menu button showed.
+    .environment(\.systemColorScheme, .light)
     .modelContainer(container)
 }
 
@@ -132,6 +134,10 @@ private func previewOver(red: Double, green: Double, blue: Double, picking: Stri
 
 #Preview("Over a pale cover", traits: .fixedLayout(width: 900, height: 440)) {
     previewOver(red: 0.85, green: 0.85, blue: 0.82)
+}
+
+#Preview("Browsing over gold", traits: .fixedLayout(width: 1000, height: 560)) {
+    previewOver(red: 0.95, green: 0.75, blue: 0.2, term: "", picking: "3")
 }
 
 #Preview("Wide, a row picked", traits: .fixedLayout(width: 1280, height: 440)) {
