@@ -88,19 +88,19 @@ extension SavedSong {
         if let song = try? context.fetch(byID).first { return song }
         guard let catalogID else { return nil }
         let wanted: String? = catalogID
-        let byCatalog = FetchDescriptor<SavedSong>(
-            predicate: #Predicate { $0.catalogID == wanted || $0.songID == catalogID }
+        let candidates = FetchDescriptor<SavedSong>(
+            predicate: #Predicate { $0.songID == catalogID || $0.catalogID == wanted || $0.releaseID == wanted }
         )
-        if let song = try? context.fetch(byCatalog).first { return song }
-        let byRelease = FetchDescriptor<SavedSong>(predicate: #Predicate { $0.releaseID == wanted })
-        return try? context.fetch(byRelease).first
+        return try? context.fetch(candidates).best(songID: songID, catalogID: catalogID)
     }
 
     static func find(song: Song, in context: ModelContext) -> SavedSong? {
         find(songID: song.id.rawValue, catalogID: song.catalogID, in: context)
     }
 
-    /// `find`'s rule, for code holding a `@Query` result rather than a context.
+    /// Whether the song could be this one. Two saved songs can both match, when
+    /// Apple has one catalog song for copies on two albums; `best` picks
+    /// between them.
     func matches(songID: String, catalogID: String?) -> Bool {
         if self.songID == songID { return true }
         guard let catalogID else { return false }
@@ -252,6 +252,23 @@ extension SavedSong {
             }
         }
         try? context.save()
+    }
+}
+
+nonisolated extension Sequence<SavedSong> {
+    /// `find`'s rule, for code holding a `@Query` result rather than a context.
+    /// Closest ID first: taking any match showed one album's song with the
+    /// markers of another's.
+    func best(songID: String, catalogID: String?) -> SavedSong? {
+        let matches = filter { $0.matches(songID: songID, catalogID: catalogID) }
+        return matches.first { $0.songID == songID }
+            ?? matches.first { $0.songID == catalogID }
+            ?? matches.first { $0.catalogID == catalogID }
+            ?? matches.first
+    }
+
+    func best(for song: Song) -> SavedSong? {
+        best(songID: song.id.rawValue, catalogID: song.catalogID)
     }
 }
 

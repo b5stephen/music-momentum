@@ -132,6 +132,29 @@ struct SavedSongTests {
         #expect(!saved.matches(songID: "i.2", catalogID: nil))
     }
 
+    /// Apple matches The Essential Toto's Africa to Toto IV's, so with both
+    /// saved, Toto IV's matches either.
+    @Test("With copies from two albums saved, each loaded song finds its own")
+    func twoAlbumsOfOneRecording() {
+        let library = save("i.1", catalogID: "185717604")
+        // Not `save`, which would find the library copy.
+        let catalog = SavedSong(songID: "185717604", catalogID: "185717604", speed: 1)
+        context.insert(catalog)
+        SavedSong.setRelease("890507696", for: library, in: context)
+
+        for songs in [[library, catalog], [catalog, library]] {
+            #expect(songs.best(songID: "185717604", catalogID: "185717604") === catalog)
+            #expect(songs.best(songID: "i.1", catalogID: "185717604") === library)
+            #expect(songs.best(songID: "890507696", catalogID: "890507696") === library)
+            // Toto IV's own copy in the library.
+            #expect(songs.best(songID: "i.2", catalogID: "185717604") === catalog)
+            #expect(songs.best(songID: "i.2", catalogID: nil) == nil)
+        }
+        #expect(SavedSong.find(songID: "185717604", catalogID: "185717604", in: context) === catalog)
+        #expect(SavedSong.find(songID: "i.1", catalogID: "185717604", in: context) === library)
+        #expect(SavedSong.find(songID: "i.2", catalogID: "185717604", in: context) === catalog)
+    }
+
     @Test("Saving a song loaded by its release updates it and keeps Apple's match")
     func reSaveByReleaseKeepsMatch() throws {
         SavedSong.setRelease("890507696", for: save("i.1", catalogID: "185717604"), in: context)

@@ -1291,7 +1291,7 @@ struct PracticeView: View {
     /// the moment the store changes — including from the Saved tab.
     var savedSong: SavedSong? {
         guard let track else { return nil }
-        return savedSongs.first { $0.matches(songID: track.id, catalogID: track.catalogID) }
+        return savedSongs.best(songID: track.id, catalogID: track.catalogID)
     }
 
     private func chooseSong() {

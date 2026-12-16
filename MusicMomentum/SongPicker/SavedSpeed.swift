@@ -12,10 +12,12 @@ import SwiftUI
 /// coral, or a cover's text colour over its ground. Nothing for an unsaved
 /// song.
 struct SavedSpeed: View {
+    private let song: Song
     @Query private var matches: [SavedSong]
     @Environment(\.groundForeground) private var groundForeground
 
     init(song: Song) {
+        self.song = song
         let songID = song.id.rawValue
         // `SavedSong.find`'s rule: a library ID saved on another device only
         // matches through the catalog ID.
@@ -30,7 +32,7 @@ struct SavedSpeed: View {
     }
 
     var body: some View {
-        if let saved = matches.first {
+        if let saved = matches.best(for: song) {
             Text("\(saved.percent)%")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()

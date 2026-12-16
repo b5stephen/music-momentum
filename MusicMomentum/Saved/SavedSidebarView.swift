@@ -516,7 +516,7 @@ struct SavedSidebarView: View {
     }
 
     private func isLoaded(_ song: SavedSong) -> Bool {
-        if let selected = controller.selectedSong { return song.matches(selected) }
+        if let selected = controller.selectedSong { return song.matches(selected) && recentlyChanged.best(for: selected) === song }
         return previewCurrentID == song.songID
     }
 

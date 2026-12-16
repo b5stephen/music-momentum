@@ -59,10 +59,10 @@ final class PickedSong {
         self.isGrid = isGrid
         // Saving a result moves it to the Saved section; the pick goes too.
         guard savedID == nil, let song, row == nil else { return }
-        for case .saved(let saved) in lines.joined().map(\.target) where saved.matches(song) {
-            pick(saved: saved)
-            return
+        let saved = lines.joined().compactMap { row in
+            if case .saved(let saved) = row.target { saved } else { nil }
         }
+        if let match = saved.best(for: song) { pick(saved: match) }
     }
 
     enum Direction {

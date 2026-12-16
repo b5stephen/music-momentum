@@ -892,7 +892,7 @@ struct SavedSongsView: View {
     }
 
     private func isLoaded(_ song: SavedSong) -> Bool {
-        if let selected = controller.selectedSong { return song.matches(selected) }
+        if let selected = controller.selectedSong { return song.matches(selected) && recentlyChanged.best(for: selected) === song }
         return previewCurrentID == song.songID
     }
 
@@ -942,7 +942,7 @@ struct SavedSongsView: View {
     private func save(_ speed: Double, for song: SavedSong) {
         song.speed = speed
         SavedSong.touch(song, in: modelContext)
-        if let selected = controller.selectedSong, song.matches(selected) {
+        if controller.selectedSong != nil, isLoaded(song) {
             controller.playbackRate = speed
         }
     }
