@@ -9,7 +9,8 @@ import SwiftData
 import SwiftUI
 
 /// What drops down under the Mac's search field: with nothing typed, the way
-/// back to the page last picked from, recent practice and recent listening;
+/// back to the page last picked from, recent practice, recent listening and
+/// the library's shelves;
 /// as you type, a few of each kind of match, and Show All Results for the
 /// rest on the full page.
 struct QuickResultsView: View {
@@ -56,7 +57,15 @@ struct QuickResultsView: View {
                                     .padding(.top, 8)
                                     .padding(.bottom, 2)
                             }
-                            ForEach(group.rows) { row($0) }
+                            if group.rows.allSatisfy(\.isTile) {
+                                HStack(spacing: 6) {
+                                    ForEach(group.rows) { tile($0) }
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                            } else {
+                                ForEach(group.rows) { row($0) }
+                            }
                         }
                         if groups.isEmpty { message }
                     }
@@ -96,7 +105,7 @@ struct QuickResultsView: View {
             if !recent.isEmpty { groups.append(ResultGroup(title: "Practised Lately", rows: Array(recent))) }
             let played = recentlyPlayed.filter { song in !saved.contains { $0.matches(song) } }.prefix(3)
             if !played.isEmpty { groups.append(ResultGroup(title: "Played in Music", rows: played.map(QuickResult.song))) }
-            groups.append(ResultGroup(title: nil, rows: [.browse]))
+            groups.append(ResultGroup(title: "Your Library", rows: LibraryPage.shelves.map(QuickResult.shelf) + [.browse]))
             return groups
         }
         // Songs saved from these results stay where they were found.
@@ -148,6 +157,12 @@ struct QuickResultsView: View {
             .onTapGesture { search.open(result) }
     }
 
+    private func tile(_ result: QuickResult) -> some View {
+        QuickResultTile(result: result, isHighlighted: search.highlighted == result.id) { search.open(result) }
+            .id(result.id)
+            .onHover { if $0 { search.highlight(result.id, byKey: false) } }
+    }
+
     // MARK: - Searching
 
     private func find(_ term: String) async {
@@ -189,6 +204,42 @@ struct QuickResultsView: View {
         if let songs = try? await request.response().items {
             recentlyPlayed = Array(songs)
         }
+    }
+}
+
+/// A shelf of Your Library, or all of it, a click from the field.
+private struct QuickResultTile: View {
+    let result: QuickResult
+    let isHighlighted: Bool
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            VStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.tint)
+                    .frame(height: 18)
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 54)
+            .background(.primary.opacity(isHighlighted ? 0.18 : 0.07), in: .rect(cornerRadius: 8))
+            .contentShape(.rect(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isHighlighted ? .isSelected : [])
+    }
+
+    private var title: String {
+        if case .shelf(let page) = result { page.title } else { "Browse All" }
+    }
+
+    private var systemImage: String {
+        if case .shelf(let page) = result { page.systemImage } else { "square.grid.2x2" }
     }
 }
 
@@ -247,8 +298,8 @@ private struct QuickResultRow: View {
             } else {
                 glyph("arrow.uturn.backward")
             }
-        case .browse:
-            glyph("square.stack")
+        case .shelf, .browse:
+            EmptyView()
         case .showAll:
             glyph("magnifyingglass")
         }
@@ -275,7 +326,8 @@ private struct QuickResultRow: View {
         case .song(let song): song.title
         case .album(let album): album.title
         case .artist(let artist): artist.name
-        case .browse: "Browse Your Library"
+        case .shelf(let page): page.title
+        case .browse: "Browse All"
         case .showAll: "Show All Results for \u{201C}\(term)\u{201D}"
         }
     }
@@ -288,8 +340,7 @@ private struct QuickResultRow: View {
             song.albumTitle.flatMap { $0.isEmpty ? nil : "\(song.artistName) \u{2014} \($0)" } ?? song.artistName
         case .album(let album): "Album \u{00B7} \(album.artistName)"
         case .artist: "Artist"
-        case .browse: "Artists, albums, playlists and songs"
-        case .showAll: nil
+        case .shelf, .browse, .showAll: nil
         }
     }
 
@@ -314,7 +365,9 @@ private struct QuickResultRow: View {
                 SavedSpeed(song: song)
                 if let duration = song.duration { PlayLengthText(seconds: duration) }
             }
-        case .album, .artist, .browse, .resume:
+        case .shelf, .browse:
+            EmptyView()
+        case .album, .artist, .resume:
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -354,6 +407,10 @@ private func quickPreview(term: String = "", closedResults: String? = nil, highl
 
 #Preview("Back to results", traits: .fixedLayout(width: 540, height: 420)) {
     quickPreview(closedResults: "blue")
+}
+
+#Preview("Library tile", traits: .fixedLayout(width: 540, height: 460)) {
+    quickPreview(closedResults: "blue", highlighted: "shelf-Playlists")
 }
 
 #Preview("Typing", traits: .fixedLayout(width: 540, height: 360)) {

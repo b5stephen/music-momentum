@@ -55,7 +55,7 @@ struct LibraryBrowseView: View {
             .padding(.vertical, 8)
         }
         .arrowKeyLines(
-            [Self.shelves.map { PickerRow(id: $0.page, target: .page($0.page)) }]
+            [LibraryPage.shelves.map { PickerRow(id: $0, target: .page($0)) }]
                 + recent.map { [PickerRow(id: $0.id, target: .saved($0))] }
         )
         .modifier(RetriesRecentlyPlayed(load: loadRecentlyPlayed, scenePhase: scenePhase))
@@ -106,7 +106,7 @@ struct LibraryBrowseView: View {
             SectionTitle("Your Library")
         } content: {
             if isWideLayout {
-                LibraryTiles(shelves: Self.shelves)
+                LibraryTiles()
             } else {
                 libraryRows
             }
@@ -124,13 +124,13 @@ struct LibraryBrowseView: View {
     @ViewBuilder
     private var libraryRows: some View {
         #if os(macOS)
-        LibraryTiles(shelves: Self.shelves)
+        LibraryTiles()
             .pickerRowWidth()
         #else
         BrowseCard {
-            ForEach(Array(Self.shelves.enumerated()), id: \.element.page) { index, shelf in
+            ForEach(Array(LibraryPage.shelves.enumerated()), id: \.element) { index, shelf in
                 if index > 0 { separator(after: 30) }
-                PickerLink(shelf.page) {
+                PickerLink(shelf) {
                     ShelfRow(title: shelf.title, systemImage: shelf.systemImage)
                         .padding(.horizontal, rowInset)
                         .padding(.vertical, 7)
@@ -197,19 +197,6 @@ struct LibraryBrowseView: View {
         false
         #endif
     }
-
-    fileprivate struct Shelf {
-        let title: LocalizedStringKey
-        let systemImage: String
-        let page: LibraryPage
-    }
-
-    private static let shelves = [
-        Shelf(title: "Artists", systemImage: "music.microphone", page: .artists),
-        Shelf(title: "Albums", systemImage: "square.stack", page: .albums),
-        Shelf(title: "Playlists", systemImage: "music.note.list", page: .playlists),
-        Shelf(title: "Songs", systemImage: "music.note", page: .songs),
-    ]
 
     private var shelfInset: CGFloat {
         #if os(macOS)
@@ -317,7 +304,7 @@ private struct BrowseRowStyle: ButtonStyle {
 
 #if os(iOS)
 private struct ShelfRow: View {
-    let title: LocalizedStringKey
+    let title: String
     let systemImage: String
 
     var body: some View {
@@ -344,8 +331,6 @@ private struct ShelfRow: View {
 /// page, as Music's Library tiles are. Beside the card they're glass, as the list chips
 /// are, since a system fill over the cover's glow read as disabled.
 private struct LibraryTiles: View {
-    let shelves: [LibraryBrowseView.Shelf]
-
     @Environment(\.pickerClearsRows) private var clears
     @Environment(\.pickerNavigator) private var navigator
     #if os(macOS)
@@ -355,9 +340,9 @@ private struct LibraryTiles: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ForEach(shelves, id: \.page) { shelf in
+            ForEach(LibraryPage.shelves, id: \.self) { shelf in
                 Button {
-                    navigator?.path.append(shelf.page)
+                    navigator?.path.append(shelf)
                 } label: {
                     tile(shelf)
                 }
@@ -376,7 +361,7 @@ private struct LibraryTiles: View {
         #endif
     }
 
-    private func tile(_ shelf: LibraryBrowseView.Shelf) -> some View {
+    private func tile(_ shelf: LibraryPage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: shelf.systemImage)
                 .font(.system(size: 20, weight: .medium))
@@ -391,11 +376,11 @@ private struct LibraryTiles: View {
         .padding(14)
         #if os(macOS)
         .background(
-            .primary.opacity(picked?.page == shelf.page ? 0.18 : hovered == shelf.page ? 0.12 : 0.07),
+            .primary.opacity(picked?.page == shelf ? 0.18 : hovered == shelf ? 0.12 : 0.07),
             in: .rect(cornerRadius: 12)
         )
         .contentShape(.rect(cornerRadius: 12))
-        .onHover { hovered = $0 ? shelf.page : hovered == shelf.page ? nil : hovered }
+        .onHover { hovered = $0 ? shelf : hovered == shelf ? nil : hovered }
         #else
         .tileSurface(clears: clears)
         .contentShape(.rect(cornerRadius: 16))

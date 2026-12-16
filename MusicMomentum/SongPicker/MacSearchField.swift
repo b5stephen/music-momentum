@@ -73,6 +73,9 @@ struct MacSearchField: NSViewRepresentable {
                 switch selector {
                 case #selector(NSResponder.moveUp(_:)): search.handle(.up)
                 case #selector(NSResponder.moveDown(_:)): search.handle(.down)
+                // Over the full page they move the caret, as in any field.
+                case #selector(NSResponder.moveLeft(_:)) where search.isQuickOpen: search.handle(.left)
+                case #selector(NSResponder.moveRight(_:)) where search.isQuickOpen: search.handle(.right)
                 case #selector(NSResponder.cancelOperation(_:)): search.handle(.escape)
                 case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): search.handle(.save)
                 case #selector(NSResponder.insertNewline(_:)):

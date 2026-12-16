@@ -28,6 +28,18 @@ enum LibraryPage: Hashable {
         }
     }
 
+    /// Your Library's top level.
+    static let shelves: [LibraryPage] = [.artists, .albums, .playlists, .songs]
+
+    var systemImage: String {
+        switch self {
+        case .artists, .artist: "music.microphone"
+        case .albums, .artistAlbums, .album: "square.stack"
+        case .playlists, .playlist: "music.note.list"
+        case .songs, .recentlyPlayed: "music.note"
+        }
+    }
+
     /// `nil` for Played in Music, which is listening history, not a source.
     var source: Source? {
         switch self {

@@ -56,7 +56,7 @@ struct MacWindow: View {
                 practice
             case .lists:
                 ListsView(controller: controller, sampleTrack: sampleTrack, playerExpanded: $playerExpanded)
-                    .toolbar { sharedToolbar }
+                    .toolbar { modeSwitch }
             }
         }
         .overlay(alignment: .topTrailing) { quickResults }
@@ -169,7 +169,10 @@ struct MacWindow: View {
                     .environment(\.onAccent, palette?.background ?? .onAccent)
                 }
             }
-            .toolbar { sharedToolbar }
+            .toolbar {
+                modeSwitch
+                MacSearchToolbarItem(search: search)
+            }
             .toolbar(removing: .title)
         }
 
@@ -217,7 +220,7 @@ struct MacWindow: View {
     }
 
     @ToolbarContentBuilder
-    private var sharedToolbar: some ToolbarContent {
+    private var modeSwitch: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             Picker("View", selection: Binding<DisplayChoice>(
                 get: { .mode(mode) },
@@ -242,11 +245,6 @@ struct MacWindow: View {
             .pickerStyle(.segmented)
             .labelStyle(.iconOnly)
             .fixedSize()
-        }
-        ToolbarItem(placement: .primaryAction) {
-            MacSearchField(search: search, text: search.term)
-                .frame(width: 240)
-                .help("Find a song in Saved, your library or Apple Music (\u{2318}F)")
         }
     }
 

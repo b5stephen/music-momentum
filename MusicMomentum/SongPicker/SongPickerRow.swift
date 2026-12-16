@@ -150,7 +150,15 @@ struct SongPickerRow<Label: View>: View {
     private var row: some View {
         #if os(macOS)
         HStack(spacing: 8) {
+            // Not on the whole row: an accessibility action there replaced its
+            // buttons' own, so VoiceOver's press on Load only picked the row.
             label
+                .contentShape(.rect)
+                .onTapGesture(count: 2) { onSelect(song) }
+                .simultaneousGesture(TapGesture().onEnded { picked?.pick(song) })
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { picked?.pick(song) }
             // The Mac search's page, where a row's buttons save a click
             // through its menu.
             if pick != nil, isHovered || picked?.song?.id == song.id {
@@ -161,10 +169,6 @@ struct SongPickerRow<Label: View>: View {
         .background(.primary.opacity(picked?.song?.id == song.id ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) { onSelect(song) }
-        .simultaneousGesture(TapGesture().onEnded { picked?.pick(song) })
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { picked?.pick(song) }
         .pickerRowWidth()
         #else
         HStack(spacing: 4) {

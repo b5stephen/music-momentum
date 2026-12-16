@@ -43,7 +43,14 @@ struct SavedPickRow: View {
         let label = SavedPickRowLabel(song: song, showsMarkers: showsMarkers, isLoading: isLoading, isMissing: isMissing)
         #if os(macOS)
         HStack(spacing: 8) {
+            // Not on the whole row; see `SongPickerRow`.
             label
+                .contentShape(.rect)
+                .onTapGesture(count: 2) { open(confirming: true) }
+                .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { open(confirming: false) }
             if pick != nil, isHovered || picked?.savedID == song.songID {
                 SongQuickActions(saved: song) { [song] in
                     try? await SongLookup.song(saved: song)
@@ -54,9 +61,6 @@ struct SavedPickRow: View {
         .background(.primary.opacity(picked?.savedID == song.songID ? 0.14 : isHovered ? 0.06 : 0), in: .rect(cornerRadius: 6))
         .contentShape(.rect)
         .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) { open(confirming: true) }
-        .simultaneousGesture(TapGesture().onEnded { open(confirming: false) })
-        .accessibilityAddTraits(.isButton)
         .pickerRowWidth()
         #else
         HStack(spacing: 4) {

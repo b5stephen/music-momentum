@@ -219,11 +219,13 @@ struct ListsView: View {
             .focusedSceneValue(\.newListAction, NewListAction { listPrompt = .create() })
             .listPrompts($listPrompt) { newList, hadInitialSongs in
                 if !hadInitialSongs {
+                    // The search page covers the table the list would show in.
+                    if let search, search.showsPage { search.close() }
                     sidebarItem = .list(newList.listID)
                 }
             }
             .sheet(item: $addingSongsToList) { list in
-                AddSongsToListSheet(list: list, controller: controller)
+                AddSongsToListSheet(list: list)
             }
             .sheet(item: $assigning) { batch in
                 AssignListsSheet(songs: batch.songs)
@@ -244,8 +246,6 @@ struct ListsView: View {
             .onChange(of: activeList, initial: true) { _, list in search?.listTarget = list }
             .onChange(of: sidebarItem) { _, item in
                 selection.removeAll()
-                // The search page covers the table the list would show in.
-                if let search, search.showsPage { search.close() }
                 if item == .practiced { practicedSort = Self.newestFirst }
             }
     }
@@ -297,8 +297,24 @@ struct ListsView: View {
 
     // MARK: - Sidebar
 
+    /// Nothing is selected while the search page covers the table: a click on
+    /// the selected row changes nothing, so the list last open couldn't be
+    /// gone back to from here.
+    private var sidebarSelection: Binding<SidebarItem?> {
+        Binding(
+            get: { search?.showsPage == true ? nil : sidebarItem },
+            set: { item in
+                if let search, search.showsPage {
+                    guard item != nil else { return }
+                    search.close()
+                }
+                sidebarItem = item
+            }
+        )
+    }
+
     private var sidebar: some View {
-        List(selection: $sidebarItem) {
+        List(selection: sidebarSelection) {
             Section("Library") {
                 sidebarRow(
                     "All Songs", icon: "bookmark", count: allSongs.count, item: .all,
@@ -318,15 +334,14 @@ struct ListsView: View {
                     // label. The insets move inside the row's content instead.
                     sidebarRow(
                         list.name, icon: "folder", count: list.songCount, item: .list(list.listID),
-                        add: .init(help: "Add Songs to \u{201C}\(list.name)\u{201D}") { addingSongsToList = list }
+                        add: .init(help: "Add Songs to \u{201C}\(list.name)\u{201D}", list: list)
                     )
                         .padding(Self.listRowPadding)
                         .contentShape(.rect)
                         .tag(SidebarItem.list(list.listID))
                         .contextMenu {
-                            Button { addingSongsToList = list } label: {
-                                Label("Add Songs\u{2026}", systemImage: "plus.circle")
-                            }
+                            addChoices(for: list)
+                            Divider()
                             Button { listPrompt = .rename(list) } label: {
                                 Label("Rename\u{2026}", systemImage: "pencil")
                             }
@@ -361,7 +376,19 @@ struct ListsView: View {
     private struct SidebarAdd {
         let help: String
         var isEnabled = true
-        let action: () -> Void
+        /// The list whose + offers both places to add from.
+        var list: PracticeList?
+        var action: () -> Void = {}
+    }
+
+    /// Ticking saved songs and finding new ones are different jobs: a sheet
+    /// is quickest for the first, the full page has the room for the second.
+    @ViewBuilder
+    private func addChoices(for list: PracticeList) -> some View {
+        Button("Add from Saved\u{2026}", systemImage: "bookmark") { addingSongsToList = list }
+            .disabled(allSongs.isEmpty)
+        Button("Add from Apple Music\u{2026}", systemImage: "music.note") { browse(addingTo: list) }
+            .disabled(!controller.canUseMusic)
     }
 
     /// The + takes the count's place under the pointer, as Mail's sidebar
@@ -385,13 +412,17 @@ struct ListsView: View {
                 .opacity(showsAdd ? 0 : 1)
                 .overlay {
                     if let add {
-                        Button(action: add.action) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.body)
-                                .fixedSize()
-                                .contentShape(.circle)
+                        Group {
+                            if let list = add.list {
+                                Menu { addChoices(for: list) } label: { addGlyph }
+                                    .menuStyle(.button)
+                                    .menuIndicator(.hidden)
+                            } else {
+                                Button(action: add.action) { addGlyph }
+                            }
                         }
                         .buttonStyle(.plain)
+                        .fixedSize()
                         .foregroundStyle(.secondary)
                         .opacity(showsAdd ? 1 : 0)
                         .allowsHitTesting(showsAdd)
@@ -411,9 +442,20 @@ struct ListsView: View {
         }
         .accessibilityActions {
             if let add, add.isEnabled {
-                Button(add.help, action: add.action)
+                if let list = add.list {
+                    addChoices(for: list)
+                } else {
+                    Button(add.help, action: add.action)
+                }
             }
         }
+    }
+
+    private var addGlyph: some View {
+        Image(systemName: "plus.circle.fill")
+            .font(.body)
+            .fixedSize()
+            .contentShape(.circle)
     }
 
     // MARK: - Detail
@@ -557,10 +599,13 @@ struct ListsView: View {
             ContentUnavailableView {
                 Label("No songs in \(list.name)", systemImage: "folder")
             } description: {
-                Text("Drag songs onto \u{201C}\(list.name)\u{201D} in the sidebar, or add existing saved songs.")
+                Text("Drag songs onto \u{201C}\(list.name)\u{201D} in the sidebar, or add some here.")
             } actions: {
-                Button("Add Songs\u{2026}") { addingSongsToList = list }
+                Button("Add from Saved\u{2026}") { addingSongsToList = list }
                     .buttonStyle(CallToActionButtonStyle())
+                Button("Add from Apple Music\u{2026}") { browse(addingTo: list) }
+                    .buttonStyle(CallToActionButtonStyle())
+                    .disabled(!controller.canUseMusic)
             }
         } else {
             ContentUnavailableView("No matching songs", systemImage: "line.3.horizontal.decrease.circle")
@@ -726,69 +771,67 @@ struct ListsView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
-            // A bare list of names gave no hint that picking one filters
-            // the table, so the menu says what it does, and the picks show
-            // as removable tags under the toolbar.
-            Menu {
-                if lists.isEmpty {
-                    Text("No lists yet")
-                } else {
-                    Section(activeList == nil ? "Show songs in" : "Also filter by") {
-                        ForEach(lists.filter { $0.listID != activeList?.listID }) { list in
-                            Toggle(list.name, isOn: Binding(
-                                get: { extraFilterIDs.contains(list.listID) },
-                                set: { isOn in
-                                    if isOn {
-                                        extraFilterIDs.insert(list.listID)
-                                    } else {
-                                        extraFilterIDs.remove(list.listID)
+        // They act on the table, so they go while the search page covers it,
+        // and keep a capsule of their own: joined to the search field, they
+        // read as filtering and adding to its results.
+        if search?.showsPage != true {
+            ToolbarItem(placement: .primaryAction) {
+                // A bare list of names gave no hint that picking one filters
+                // the table, so the menu says what it does, and the picks show
+                // as removable tags under the toolbar.
+                Menu {
+                    if lists.isEmpty {
+                        Text("No lists yet")
+                    } else {
+                        Section(activeList == nil ? "Show songs in" : "Also filter by") {
+                            ForEach(lists.filter { $0.listID != activeList?.listID }) { list in
+                                Toggle(list.name, isOn: Binding(
+                                    get: { extraFilterIDs.contains(list.listID) },
+                                    set: { isOn in
+                                        if isOn {
+                                            extraFilterIDs.insert(list.listID)
+                                        } else {
+                                            extraFilterIDs.remove(list.listID)
+                                        }
                                     }
-                                }
-                            ))
-                        }
-                    }
-                    if extraFilterIDs.count > 1 || (activeList != nil && !extraFilterIDs.isEmpty) {
-                        Picker("Match", selection: $matchMode) {
-                            ForEach(ListFilter.MatchMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
+                                ))
                             }
                         }
-                        .pickerStyle(.inline)
+                        if extraFilterIDs.count > 1 || (activeList != nil && !extraFilterIDs.isEmpty) {
+                            Picker("Match", selection: $matchMode) {
+                                ForEach(ListFilter.MatchMode.allCases) { mode in
+                                    Text(mode.title).tag(mode)
+                                }
+                            }
+                            .pickerStyle(.inline)
+                        }
+                        if !extraFilterIDs.isEmpty {
+                            Divider()
+                            Button("Clear Filters") { extraFilterIDs.removeAll() }
+                        }
                     }
-                    if !extraFilterIDs.isEmpty {
-                        Divider()
-                        Button("Clear Filters") { extraFilterIDs.removeAll() }
-                    }
-                }
-            } label: {
-                // Coral while a filter is on, per "coral means on".
-                Image(systemName: "line.3.horizontal.decrease")
-                    .foregroundStyle(extraFilterIDs.isEmpty ? Color.secondary : Color.accentColor)
-            }
-            .menuIndicator(.hidden)
-            .accessibilityLabel("Filter by List")
-            .help(extraFilterIDs.isEmpty
-                ? "Filter by list: show only songs in the lists you pick"
-                : "Filtered by \(extraFilterIDs.count) \(extraFilterIDs.count == 1 ? "list" : "lists")")
-        }
-
-        ToolbarItem(placement: .primaryAction) {
-            if let list = activeList {
-                Menu {
-                    Button("Add from Saved\u{2026}") { addingSongsToList = list }
-                    Button("Add from Apple Music\u{2026}") { addSong() }
-                        .disabled(!controller.canUseMusic)
                 } label: {
-                    Label("Add Songs", systemImage: "plus")
+                    // Coral while a filter is on, per "coral means on".
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .foregroundStyle(extraFilterIDs.isEmpty ? Color.secondary : Color.accentColor)
                 }
-            } else {
-                Button { addSong() } label: {
-                    Label("Add Song", systemImage: "plus")
+                .menuIndicator(.hidden)
+                .accessibilityLabel("Filter by List")
+                .help(extraFilterIDs.isEmpty
+                    ? "Filter by list: show only songs in the lists you pick"
+                    : "Filtered by \(extraFilterIDs.count) \(extraFilterIDs.count == 1 ? "list" : "lists")")
+            }
+            if let list = activeList {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu { addChoices(for: list) } label: {
+                        Label("Add Songs", systemImage: "plus")
+                    }
+                    .menuIndicator(.hidden)
+                    .help("Add Songs to \u{201C}\(list.name)\u{201D}")
                 }
-                .disabled(!controller.canUseMusic)
             }
         }
+        if let search { MacSearchToolbarItem(search: search) }
     }
 
     @ViewBuilder
@@ -864,7 +907,16 @@ struct ListsView: View {
         PracticeList.add(songs, to: list, in: modelContext)
     }
 
-    /// The window's search, whose rows add to the list showing.
+    /// The library in place of the table, its rows offering to add to `list`.
+    private func browse(addingTo list: PracticeList) {
+        Task {
+            guard await controller.requestAuthorizationIfNeeded(), let search else { return }
+            sidebarItem = .list(list.listID)
+            // Results already showing are what's being added from.
+            if !search.showsPage { search.showPage() }
+        }
+    }
+
     private func addSong() {
         search?.focus()
     }

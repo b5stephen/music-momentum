@@ -12,8 +12,9 @@ import SwiftUI
 /// The Mac window's one search, in the toolbar over Practice and Lists. Typing
 /// opens quick results under the field; Show All Results, an album, an artist
 /// or a shelf opens the full picker in place of the screen. A pick loads the
-/// song into the screen the search was opened from and closes it, keeping the
-/// page it was picked from for the Back to … row the next search starts with.
+/// song into the screen the search was opened from. It closes the search,
+/// keeping the page it was picked from for the Back to … row the next search
+/// starts with, except from the page over Lists.
 @MainActor @Observable
 final class MacSongSearch {
     let navigator = PickerNavigator()
@@ -131,6 +132,8 @@ final class MacSongSearch {
 
     func pick(_ song: Song) {
         load(song)
+        // Lists' player bar is under the page, so the song is already in view.
+        if mode == .lists, showsPage { return }
         close()
     }
 
@@ -159,12 +162,20 @@ final class MacSongSearch {
         case .up where showsPage, .down where showsPage:
             _ = navigator.picked.move(key == .up ? .up : .down)
             return true
+        case .left where isQuickOpen, .right where isQuickOpen:
+            guard let index = items.firstIndex(where: { $0.id == highlighted }), items[index].isTile else { return false }
+            let next = index + (key == .left ? -1 : 1)
+            if items.indices.contains(next), items[next].isTile { highlight(items[next].id) }
+            return true
         case .left, .right:
             return showsPage && navigator.picked.move(key == .left ? .left : .right)
         case .up, .down:
             guard isQuickOpen, !items.isEmpty else { return false }
             let index = items.firstIndex { $0.id == highlighted }
+            let firstTile = items.firstIndex(where: \.isTile)
             let next = switch (key, index) {
+            case (.down, let index?) where items[index].isTile: index
+            case (.up, let index?) where items[index].isTile: max((firstTile ?? 0) - 1, 0)
             case (.down, nil): 0
             case (.up, nil): items.count - 1
             case (.down, let index?): min(index + 1, items.count - 1)
@@ -225,6 +236,7 @@ final class MacSongSearch {
             }
         case .album(let album): showPage(path: [.album(album, .catalog)])
         case .artist(let artist): showPage(path: [.artist(artist, .catalog)])
+        case .shelf(let page): showPage(path: [page])
         case .browse: showPage()
         case .showAll: showPage()
         }
