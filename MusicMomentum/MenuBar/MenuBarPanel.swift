@@ -21,7 +21,7 @@ struct MenuBarPanel: View {
 
     private var clips: [SongMarker] {
         guard let track else { return [] }
-        return savedSongs.best(songID: track.id, catalogID: track.catalogID)?.sortedClips ?? []
+        return savedSongs.best(songID: track.id, catalogID: track.catalogID, albumTitle: track.albumTitle)?.sortedClips ?? []
     }
 
     /// Past this many clips the list scrolls, rather than growing the panel

@@ -141,7 +141,14 @@ final class PlaybackController {
         defer { resuming = nil }
         let generation = beginLoad()
         do {
-            let song = try await SongLookup.song(libraryID: last.songID, catalogID: last.catalogID)
+            // Only the very song saved: one merely matching it may be
+            // another album's.
+            let saved = modelContext.flatMap { SavedSong.find(songID: last.songID, in: $0) }
+            let song = if let saved {
+                try await SongLookup.song(saved: saved)
+            } else {
+                try await SongLookup.song(libraryID: last.songID, catalogID: last.catalogID)
+            }
             // A song the user picked meanwhile wins, and is what
             // `LastLoadedSong` now holds, so it mustn't be forgotten either.
             guard generation == loadGeneration else { return }

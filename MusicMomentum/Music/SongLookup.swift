@@ -45,15 +45,36 @@ enum SongLookup {
         }
     }
 
-    /// The release on the saved song's own album before Apple's match for
-    /// it, which can be on another one.
+    /// This device's own copy from the saved album if it has one, under
+    /// whichever ID, since a library ID from another device doesn't resolve
+    /// here. Then the catalog's release on that album, then Apple's match,
+    /// which can be on another one.
     static func song(saved: SavedSong) async throws -> Song? {
-        let matchID = saved.catalogID
-        if let releaseID = saved.releaseID, releaseID != matchID,
-           let song = try await song(libraryID: saved.songID, catalogID: releaseID) {
-            return song
+        let (songID, matchID, releaseID) = (saved.songID, saved.catalogID, saved.releaseID)
+        guard let album = saved.albumTitle else {
+            if let releaseID, releaseID != matchID, let song = try await song(libraryID: songID, catalogID: releaseID) {
+                return song
+            }
+            return try await song(libraryID: songID, catalogID: matchID)
         }
-        return try await song(libraryID: saved.songID, catalogID: matchID)
+
+        var fromAnotherAlbum: Song?
+        for id in [songID, matchID, releaseID].compactMap(\.self) {
+            let copies = try await libraryItems(id: id)
+            if let own = copies.first(where: { $0.id.rawValue == songID }) { return own }
+            if let index = AlbumMatch.index(of: album, in: copies.map(\.albumTitle)) { return copies[index] }
+            fromAnotherAlbum = fromAnotherAlbum ?? copies.first
+        }
+        do {
+            for id in songID == matchID ? [songID] : [releaseID, matchID].compactMap(\.self) {
+                if let song = try await catalogItem(id: id) { return song }
+            }
+        } catch {
+            // The right recording beats nothing with Apple Music out of reach.
+            guard let fromAnotherAlbum else { throw error }
+            return fromAnotherAlbum
+        }
+        return fromAnotherAlbum
     }
 
     /// The catalog has a recording once per album it's on, and the one Apple
@@ -65,5 +86,24 @@ enum SongLookup {
         guard let isrc = song.isrc else { return nil }
         let releases = Array(try await MusicCatalogResourceRequest<Song>(matching: \.isrc, equalTo: isrc).response().items)
         return AlbumMatch.index(of: album, in: releases.map(\.albumTitle)).map { releases[$0] }
+    }
+
+    static func catalogSongs(_ ids: Set<String>) async throws -> [String: Song] {
+        var found: [String: Song] = [:]
+        // Apple Music takes at most 300 IDs at a time.
+        let ids = Array(ids)
+        for start in stride(from: 0, to: ids.count, by: 300) {
+            let batch = ids[start..<min(start + 300, ids.count)].map { MusicItemID($0) }
+            for song in try await MusicCatalogResourceRequest<Song>(matching: \.id, memberOf: batch).response().items {
+                found[song.id.rawValue] = song
+            }
+        }
+        return found
+    }
+
+    static func librarySongs(_ ids: Set<String>) async throws -> [String: Song] {
+        var request = MusicLibraryRequest<Song>()
+        request.filter(matching: \.id, memberOf: ids.map { MusicItemID($0) })
+        return Dictionary(try await request.response().items.map { ($0.id.rawValue, $0) }) { first, _ in first }
     }
 }

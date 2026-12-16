@@ -31,9 +31,9 @@ enum ArtworkRepair {
             return song.songID != catalogID && checked[song.songID] != cover
         }
         guard !unsettled.isEmpty,
-              let catalog = try? await catalogSongs(Set(unsettled.flatMap { [$0.catalogID, $0.releaseID].compactMap(\.self) }))
+              let catalog = try? await SongLookup.catalogSongs(Set(unsettled.flatMap { [$0.catalogID, $0.releaseID].compactMap(\.self) }))
         else { return }
-        let library = try? await librarySongs(Set(unsettled.map(\.songID)))
+        let library = try? await SongLookup.librarySongs(Set(unsettled.map(\.songID)))
 
         for song in unsettled {
             let match = song.catalogID.flatMap { catalog[$0] }
@@ -59,25 +59,6 @@ enum ArtworkRepair {
             if isChecked { checked[song.songID] = song.coverAddress }
         }
         UserDefaults.standard.set(checked, forKey: checkedKey)
-    }
-
-    private static func catalogSongs(_ ids: Set<String>) async throws -> [String: Song] {
-        var found: [String: Song] = [:]
-        // Apple Music takes at most 300 IDs at a time.
-        let ids = Array(ids)
-        for start in stride(from: 0, to: ids.count, by: 300) {
-            let batch = ids[start..<min(start + 300, ids.count)].map { MusicItemID($0) }
-            for song in try await MusicCatalogResourceRequest<Song>(matching: \.id, memberOf: batch).response().items {
-                found[song.id.rawValue] = song
-            }
-        }
-        return found
-    }
-
-    private static func librarySongs(_ ids: Set<String>) async throws -> [String: Song] {
-        var request = MusicLibraryRequest<Song>()
-        request.filter(matching: \.id, memberOf: ids.map { MusicItemID($0) })
-        return Dictionary(try await request.response().items.map { ($0.id.rawValue, $0) }) { first, _ in first }
     }
 }
 

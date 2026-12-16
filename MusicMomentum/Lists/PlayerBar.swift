@@ -44,7 +44,7 @@ struct PlayerBar: View {
 
     private var savedSong: SavedSong? {
         guard let track else { return nil }
-        return savedSongs.best(songID: track.id, catalogID: track.catalogID)
+        return savedSongs.best(songID: track.id, catalogID: track.catalogID, albumTitle: track.albumTitle)
     }
 
     var body: some View {

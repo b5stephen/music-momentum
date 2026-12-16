@@ -31,10 +31,12 @@ final class AppModel {
         tasks.append(Task {
             SavedSong.mergeDuplicates(in: context)
             PracticeList.deduplicateEntries(in: context)
+            await AlbumRepair.run(in: context)
             await ArtworkRepair.run(in: context)
             for await _ in NotificationCenter.default.notifications(named: .NSPersistentStoreRemoteChange) {
                 SavedSong.mergeDuplicates(in: context)
                 PracticeList.deduplicateEntries(in: context)
+                await AlbumRepair.run(in: context)
                 await ArtworkRepair.run(in: context)
             }
         })

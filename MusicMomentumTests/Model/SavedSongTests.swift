@@ -155,6 +155,57 @@ struct SavedSongTests {
         #expect(SavedSong.find(songID: "i.2", catalogID: "185717604", in: context) === catalog)
     }
 
+    /// A device's own library copy has an ID no saved song holds, and the
+    /// same Apple match whichever album it's from.
+    @Test("The album tells apart copies only Apple's match ties to a saved song")
+    func albumPicksBetweenMatches() {
+        let toto = SavedSong(songID: "185717604", catalogID: "185717604", speed: 1, albumTitle: "Toto IV")
+        let essential = SavedSong(songID: "i.1", catalogID: "185717604", speed: 1, albumTitle: "The Essential Toto")
+        context.insert(toto)
+        context.insert(essential)
+
+        for songs in [[toto, essential], [essential, toto]] {
+            #expect(songs.best(songID: "i.9", catalogID: "185717604", albumTitle: "The Essential Toto") === essential)
+            #expect(songs.best(songID: "i.9", catalogID: "185717604", albumTitle: "Toto IV (Remastered)") === toto)
+            #expect(songs.best(songID: "i.9", catalogID: "185717604", albumTitle: "Pub Songs") === toto)
+            // Its own ID outranks the album, which Apple can retitle.
+            #expect(songs.best(songID: "i.1", catalogID: "185717604", albumTitle: "Toto IV") === essential)
+        }
+        #expect(SavedSong.find(songID: "i.9", catalogID: "185717604", albumTitle: "The Essential Toto", in: context) === essential)
+    }
+
+    @Test("Saving keeps the album first saved, and fills a missing one only from the song itself")
+    func savingKeepsAlbum() {
+        func saveAlbum(_ songID: String, _ album: String) -> SavedSong {
+            SavedSong.save(
+                songID: songID, catalogID: "185717604", title: "Africa", artistName: "Toto",
+                albumTitle: album, artworkData: nil, speed: 0.8, in: context
+            )
+        }
+        let song = save("i.1", catalogID: "185717604")
+
+        #expect(saveAlbum("185717604", "Toto IV") === song)
+        #expect(song.albumTitle == nil)
+        #expect(saveAlbum("i.1", "The Essential Toto") === song)
+        #expect(song.albumTitle == "The Essential Toto")
+        #expect(saveAlbum("185717604", "Toto IV") === song)
+        #expect(song.albumTitle == "The Essential Toto")
+    }
+
+    @Test("Filling in the album keeps both dates")
+    func settingAlbumKeepsDates() {
+        let song = save("i.1")
+        let when = Date.now.addingTimeInterval(-300)
+        song.lastPracticed = when
+        song.practicedAt = when
+
+        SavedSong.setAlbum("Toto IV", for: song, in: context)
+
+        #expect(song.albumTitle == "Toto IV")
+        #expect(song.lastPracticed == when)
+        #expect(song.practicedAt == when)
+    }
+
     @Test("Saving a song loaded by its release updates it and keeps Apple's match")
     func reSaveByReleaseKeepsMatch() throws {
         SavedSong.setRelease("890507696", for: save("i.1", catalogID: "185717604"), in: context)
@@ -333,7 +384,9 @@ struct SavedSongTests {
 
     @Test("Merging keeps a release only the older copy had")
     func mergeKeepsRelease() throws {
-        insertDuplicate("i.1", speed: 0.5, lastPracticed: .now.addingTimeInterval(-60)).releaseID = "890507696"
+        let duplicate = insertDuplicate("i.1", speed: 0.5, lastPracticed: .now.addingTimeInterval(-60))
+        duplicate.releaseID = "890507696"
+        duplicate.albumTitle = "The Essential Toto"
         insertDuplicate("i.1", speed: 0.8, lastPracticed: .now)
 
         SavedSong.mergeDuplicates(in: context)
@@ -342,6 +395,7 @@ struct SavedSongTests {
         #expect(songs.count == 1)
         #expect(songs[0].speed == 0.8)
         #expect(songs[0].releaseID == "890507696")
+        #expect(songs[0].albumTitle == "The Essential Toto")
     }
 
     @Test("Merging keeps the latest practice from either copy")

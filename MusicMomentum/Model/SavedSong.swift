@@ -33,6 +33,10 @@ final class SavedSong {
     var speed: Double = 1.0
     var title: String = ""
     var artistName: String = ""
+    /// Which album's copy was saved. Apple gives copies on different albums one
+    /// ID, so this is what tells a device's own copy from another's. `nil` on
+    /// songs saved before it was kept, until `AlbumRepair` fills it in.
+    var albumTitle: String?
     var artworkData: Data?
     /// Despite the name, when the user last changed the song or its markers;
     /// practice is `practicedAt`. It meant roughly this before practice got a
@@ -53,6 +57,7 @@ final class SavedSong {
         speed: Double,
         title: String = "",
         artistName: String = "",
+        albumTitle: String? = nil,
         artworkData: Data? = nil,
         lastPracticed: Date = .now,
         practicedAt: Date? = nil
@@ -62,6 +67,7 @@ final class SavedSong {
         self.speed = speed
         self.title = title
         self.artistName = artistName
+        self.albumTitle = albumTitle
         self.artworkData = artworkData
         self.lastPracticed = lastPracticed
         self.practicedAt = practicedAt
@@ -83,7 +89,7 @@ extension SavedSong {
     /// gets nothing), so the song loads from the catalog under its catalog ID.
     /// Matching on `songID` alone, the Mac showed saved songs as unsaved,
     /// without their markers, and saving one again duplicated it.
-    static func find(songID: String, catalogID: String? = nil, in context: ModelContext) -> SavedSong? {
+    static func find(songID: String, catalogID: String? = nil, albumTitle: String? = nil, in context: ModelContext) -> SavedSong? {
         let byID = FetchDescriptor<SavedSong>(predicate: #Predicate { $0.songID == songID })
         if let song = try? context.fetch(byID).first { return song }
         guard let catalogID else { return nil }
@@ -91,11 +97,11 @@ extension SavedSong {
         let candidates = FetchDescriptor<SavedSong>(
             predicate: #Predicate { $0.songID == catalogID || $0.catalogID == wanted || $0.releaseID == wanted }
         )
-        return try? context.fetch(candidates).best(songID: songID, catalogID: catalogID)
+        return try? context.fetch(candidates).best(songID: songID, catalogID: catalogID, albumTitle: albumTitle)
     }
 
     static func find(song: Song, in context: ModelContext) -> SavedSong? {
-        find(songID: song.id.rawValue, catalogID: song.catalogID, in: context)
+        find(songID: song.id.rawValue, catalogID: song.catalogID, albumTitle: song.albumTitle, in: context)
     }
 
     /// Whether the song could be this one. Two saved songs can both match, when
@@ -119,18 +125,22 @@ extension SavedSong {
         catalogID: String? = nil,
         title: String,
         artistName: String,
+        albumTitle: String? = nil,
         artworkData: Data?,
         speed: Double,
         in context: ModelContext
     ) -> SavedSong {
         let song: SavedSong
         // Keeps the stored `songID`: it's the ID the saving device resolves.
-        if let existing = find(songID: songID, catalogID: catalogID, in: context) {
+        if let existing = find(songID: songID, catalogID: catalogID, albumTitle: albumTitle, in: context) {
             existing.speed = speed
             // Refresh metadata too: tracks get retitled and artwork replaced.
             existing.title = title
             existing.artistName = artistName
             existing.artworkData = artworkData
+            // Part of which song it is, like `songID`: one found by Apple's
+            // match may have been loaded from another album.
+            if existing.albumTitle == nil, songID == existing.songID { existing.albumTitle = albumTitle }
             // Loaded by its release, the song only knows that ID, and losing
             // Apple's match would leave other library copies unrecognised.
             if catalogID == nil || catalogID != existing.releaseID { existing.catalogID = catalogID }
@@ -142,6 +152,7 @@ extension SavedSong {
                 speed: speed,
                 title: title,
                 artistName: artistName,
+                albumTitle: albumTitle,
                 artworkData: artworkData
             )
             context.insert(song)
@@ -158,6 +169,7 @@ extension SavedSong {
             catalogID: song.catalogID,
             title: song.title,
             artistName: song.artistName,
+            albumTitle: song.albumTitle,
             artworkData: song.artwork.flatMap { try? JSONEncoder().encode($0) },
             speed: speed,
             in: context
@@ -199,6 +211,12 @@ extension SavedSong {
         try? context.save()
     }
 
+    /// Leaves the dates alone, as `setArtwork` does.
+    static func setAlbum(_ albumTitle: String, for song: SavedSong, in context: ModelContext) {
+        song.albumTitle = albumTitle
+        try? context.save()
+    }
+
     /// Leaves the dates alone, as `setArtwork` does. Does nothing when another
     /// song is already saved as that release: loaded by it, this one would
     /// come up with the other's speed and markers.
@@ -235,6 +253,7 @@ extension SavedSong {
                 }
                 if keeper.catalogID == nil { keeper.catalogID = duplicate.catalogID }
                 if keeper.releaseID == nil { keeper.releaseID = duplicate.releaseID }
+                if keeper.albumTitle == nil { keeper.albumTitle = duplicate.albumTitle }
                 if keeper.artworkData == nil { keeper.artworkData = duplicate.artworkData }
                 for marker in duplicate.markers ?? [] { marker.song = keeper }
                 // An entry whose list hasn't synced yet moves too: deleting it
@@ -257,18 +276,19 @@ extension SavedSong {
 
 nonisolated extension Sequence<SavedSong> {
     /// `find`'s rule, for code holding a `@Query` result rather than a context.
-    /// Closest ID first: taking any match showed one album's song with the
-    /// markers of another's.
-    func best(songID: String, catalogID: String?) -> SavedSong? {
+    /// Its own ID first, then the same album, then the closest ID: taking any
+    /// match showed one album's song with the markers of another's.
+    func best(songID: String, catalogID: String?, albumTitle: String? = nil) -> SavedSong? {
         let matches = filter { $0.matches(songID: songID, catalogID: catalogID) }
         return matches.first { $0.songID == songID }
+            ?? albumTitle.flatMap { AlbumMatch.index(of: $0, in: matches.map(\.albumTitle)) }.map { matches[$0] }
             ?? matches.first { $0.songID == catalogID }
             ?? matches.first { $0.catalogID == catalogID }
             ?? matches.first
     }
 
     func best(for song: Song) -> SavedSong? {
-        best(songID: song.id.rawValue, catalogID: song.catalogID)
+        best(songID: song.id.rawValue, catalogID: song.catalogID, albumTitle: song.albumTitle)
     }
 }
 
